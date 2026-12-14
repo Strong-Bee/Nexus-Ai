@@ -9,27 +9,24 @@ Scan the QRIS code with any Indonesian bank or e-wallet app that supports QRIS.
 
 ![QRIS](./qris.png)
 
-> **Setup:** add your QRIS image at `docs/qris.png` (or replace the image link
-> above with your hosted QRIS image). Without it, the QRIS section shows a
-> broken image.
+Nominal bebas — terima kasih atas dukungannya.
 
 ## Crypto
 
 | Chain | Symbol | Address |
 |-------|--------|---------|
-| Bitcoin | BTC | `GANTI_DENGAN_ALAMAT_BTC_ANDA` |
-| Ethereum / ERC-20 | ETH | `GANTI_DENGAN_ALAMAT_ETH_ANDA` |
-| USDT (TRC-20) | TRC-20 | `GANTI_DENGAN_ALAMAT_USDT_ANDA` |
-| Solana | SOL | `GANTI_DENGAN_ALAMAT_SOL_ANDA` |
+| Bitcoin | BTC | `14KfyAJ9UpFD2UAqmM2tdKTdi47BYEDnxU` |
+| USDT (TON) | TON | `UQDgRWCmEO9o-zWELhyvmtD_R_ywUd4DwFkcsWRaJju_nVZ` |
+| Solana | SOL | `H9jqqNCLR5cBJZGUEeMh1aAmVcW1yoQPhSbDz96r8A8e` |
 
-> **Setup:** replace the placeholder addresses above with your own wallet
-> addresses before publishing. Always double-check the chain/network.
+> Selalu periksa jaringan/chain sebelum mengirim. Untuk USDT pastikan memakai
+> jaringan **TON**.
 
 ## Other ways to help
 
 - ⭐ **Star** this repository.
 - 🐞 **Report bugs** or suggest features via [Issues](../../issues).
-- 🔀 **Contribute** code, docs or translations — see the contributing guide.
+- 🔀 **Contribute** code, docs or translations.
 - 🤝 **Partnership / collaboration** — open a discussion or get in touch.
 
 ---
