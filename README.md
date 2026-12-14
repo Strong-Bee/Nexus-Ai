@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="public/nexus-ai-logo.svg" alt="NEXUS AI Desktop" width="160" />
+</div>
+
 # NEXUS AI Desktop
 
 A production-ready, local-first desktop AI assistant platform — inspired by Claude Desktop. Built with **Rust (Tauri 2)** on the backend and **React + TypeScript** on the frontend.
@@ -80,7 +84,7 @@ SQLite database stored at `%APPDATA%\<identifier>\nexus-ai.db` (WAL mode). Migra
 See `PROMPT.md` §17 for the phased development plan:
 
 1. ✅ **Phase 1** — Tauri scaffold, React/TS, layout, SQLite, command architecture
-2. ⏳ **Phase 2** — llama.cpp integration, GGUF management, streaming chat
+2. ✅ **Phase 2** — llama.cpp integration, GGUF management, streaming chat
 3. ⏳ **Phase 3** — Provider abstraction, cloud providers
 4. ⏳ **Phase 4** — MCP client
 5. ⏳ **Phase 5** — Agent engine, tool calling, permissions
