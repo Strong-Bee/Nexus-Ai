@@ -24,6 +24,27 @@
   --color-sidebar-hover: #1b1f27;
 }
 
+/* Light theme palette (applied via .light on <html>) */
+.light {
+  --color-background: #f7f8fa;
+  --color-foreground: #1a1d23;
+  --color-muted: #6b7280;
+  --color-muted-foreground: #6b7280;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f3f6;
+  --color-surface-3: #e6e9ef;
+  --color-border: #e2e6ec;
+  --color-border-2: #cfd5de;
+  --color-sidebar: #f0f2f5;
+  --color-sidebar-hover: #e6e9ef;
+  --color-primary: #3b6bff;
+  --color-primary-foreground: #ffffff;
+  --color-primary-hover: #2f5bea;
+  --color-accent: #10b981;
+  --color-accent-foreground: #ffffff;
+  --color-destructive: #dc2626;
+}
+
 html,
 body,
 #root {

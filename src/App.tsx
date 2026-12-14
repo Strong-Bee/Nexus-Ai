@@ -6,7 +6,9 @@ import { Sidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
 import { PlaceholderView } from "./components/PlaceholderView";
 import { ModelLibrary } from "./features/models/ModelLibrary";
+import { SettingsPage } from "./features/settings/SettingsPage";
 import { useAppStore } from "./stores/appStore";
+import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -30,6 +32,13 @@ export default function App() {
         setBackendReady(res.status === "ok");
       })
       .catch((e) => console.error("[nexus-ai] backend unreachable:", e));
+
+    // Load settings (for theme) once the backend is available.
+    useSettingsStore
+      .getState()
+      .load()
+      .then(() => applyTheme(useSettingsStore.getState().values["app.theme"] ?? "dark"))
+      .catch(() => {});
   }, []);
 
   return (
@@ -45,12 +54,7 @@ export default function App() {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           {view === "chat" && <ChatView />}
-          {view === "settings" && (
-            <PlaceholderView
-              title="Settings"
-              description="General, appearance, providers, models, MCP, agents, hardware, security — coming in later phases."
-            />
-          )}
+          {view === "settings" && <SettingsPage />}
           {view === "models" && <ModelLibrary />}
           {view === "mcp" && (
             <PlaceholderView
