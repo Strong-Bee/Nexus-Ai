@@ -6,8 +6,9 @@ import type { Message } from "../types";
 import { useAppStore } from "../stores/appStore";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
-import { inferenceStatus } from "../lib/api";
+import { inferenceStatus, runAgent } from "../lib/api";
 import { streamChat, type StreamHandle } from "../lib/stream";
+import { listen } from "@tauri-apps/api/event";
 import { useAgentStore } from "../stores/agentStore";
 import { useProviderStore } from "../stores/providerStore";
 
@@ -193,6 +194,69 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     await handle.done;
   };
 
+  /** Run the agent execution engine (tool-calling loop) for autonomous/mcp modes. */
+  const startAgentRun = async (
+    conversationId: string,
+    content: string,
+    agentId: string,
+    providerId?: string
+  ) => {
+    setIsGenerating(true);
+    setGlobalGenerating(true);
+    setStreamingContent("🤖 Agent working…");
+
+    const cleanup: Array<() => void> = [];
+    const unStep = await listen<{ conversationId: string; tool: string; arguments: unknown }>(
+      "agent://step",
+      (e) => {
+        if (e.payload.conversationId !== conversationId) return;
+        setStreamingContent(
+          (prev) => `${prev}\n\n🔧 ${e.payload.tool}(${JSON.stringify(e.payload.arguments)})`
+        );
+      }
+    );
+    cleanup.push(unStep);
+    const unDone = await listen<{ conversationId: string; content: string }>(
+      "agent://done",
+      (e) => {
+        if (e.payload.conversationId !== conversationId) return;
+        const assistant = makeMessage({
+          conversation_id: conversationId,
+          role: "assistant",
+          content: e.payload.content,
+          model: "agent",
+          provider: "agent",
+        });
+        setMessages((prev) => [...prev, assistant]);
+        setStreamingContent("");
+        setIsGenerating(false);
+        setGlobalGenerating(false);
+        cleanup.forEach((f) => f());
+      }
+    );
+    cleanup.push(unDone);
+    const unErr = await listen<{ conversationId: string; error: string }>(
+      "agent://error",
+      (e) => {
+        if (e.payload.conversationId !== conversationId) return;
+        setStreamingContent(`⚠️ ${e.payload.error}`);
+        setIsGenerating(false);
+        setGlobalGenerating(false);
+        cleanup.forEach((f) => f());
+      }
+    );
+    cleanup.push(unErr);
+
+    try {
+      await runAgent({ conversationId, message: content, agentId, providerId });
+    } catch (e) {
+      setStreamingContent(`⚠️ ${String(e)}`);
+      setIsGenerating(false);
+      setGlobalGenerating(false);
+      cleanup.forEach((f) => f());
+    }
+  };
+
   const sendMessage = async (content: string) => {
     const conversationId = await ensureConversation();
     if (!conversationId) return;
@@ -220,11 +284,17 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     // Cloud providers always stream directly; local providers need a running server.
     if (provider && provider.kind !== "local") live = true;
 
+    const selectedAgent = useAgentStore.getState().selectedAgent();
+    // Autonomous / MCP agents use the execution engine (tool-calling loop).
+    if (selectedAgent && (selectedAgent.mode === "autonomous" || selectedAgent.mode === "mcp")) {
+      await startAgentRun(conversationId, content, selectedAgent.id, provider?.id);
+      return;
+    }
+
     if (live) {
       const history = messages
         .filter((m) => m.role === "user" || m.role === "assistant")
         .map((m) => ({ role: m.role, content: m.content }));
-      const selectedAgent = useAgentStore.getState().selectedAgent();
       await startRealStream(
         conversationId,
         content,

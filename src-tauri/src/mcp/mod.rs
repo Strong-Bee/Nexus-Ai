@@ -205,6 +205,19 @@ impl McpManager {
         Ok(tools)
     }
 
+    /// All tools across connected servers as `(server_id, tool)` pairs.
+    pub async fn connected_tools(&self) -> Vec<(String, Value)> {
+        let conns = self.connections.lock().await;
+        let mut out = Vec::new();
+        for (id, conn) in conns.iter() {
+            let tools = conn.tools.lock().await;
+            for t in tools.iter() {
+                out.push((id.clone(), t.clone()));
+            }
+        }
+        out
+    }
+
     /// Execute a tool on a connected server.
     pub async fn call_tool(&self, id: &str, name: &str, arguments: Value) -> AppResult<Value> {
         let conn = self

@@ -7,6 +7,7 @@ use tauri::Manager;
 use std::path::PathBuf;
 
 mod commands;
+pub mod agents;
 pub mod core;
 pub mod database;
 pub mod download;
@@ -124,6 +125,7 @@ pub fn run() {
             commands::agents::toggle_agent,
             commands::agents::delete_agent,
             commands::agents::set_agent_avatar,
+            commands::agents::run_agent,
             commands::download::local_ai_zone_search,
             commands::download::huggingface_list_files,
             commands::download::start_model_download,

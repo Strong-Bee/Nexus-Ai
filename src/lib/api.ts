@@ -307,6 +307,17 @@ export const mcpListTools = (id: string) =>
 export const mcpCallTool = (id: string, toolName: string, args: unknown, confirmed?: boolean) =>
   cmd<unknown>("mcp_call_tool", { id, toolName, arguments: args, confirmed });
 
+// ---- Agent engine ---------------------------------------------------------
+
+export const runAgent = (payload: {
+  conversationId: string;
+  message: string;
+  agentId?: string;
+  providerId?: string;
+  model?: string;
+  autoApprove?: boolean;
+}) => cmd<{ started: boolean; conversationId: string }>("run_agent", { payload });
+
 // ---- Agents ---------------------------------------------------------------
 
 export interface Agent {
