@@ -109,6 +109,12 @@ export const createMessage = (payload: {
 export const listMessages = (conversationId: string) =>
   cmd<Message[]>("list_messages", { conversationId });
 
+export const updateMessage = (id: string, content: string) =>
+  cmd<void>("update_message", { id, content });
+
+export const deleteMessage = (id: string) =>
+  cmd<void>("delete_message", { id });
+
 export const clearMessages = (conversationId: string) =>
   cmd<void>("clear_messages", { conversationId });
 

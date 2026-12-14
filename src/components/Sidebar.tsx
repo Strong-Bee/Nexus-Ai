@@ -10,6 +10,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   Network,
+  Pencil,
   Search,
   Settings,
   Sparkles,
@@ -18,6 +19,7 @@ import {
 import { useAppStore } from "../stores/appStore";
 import { useConversationStore } from "../stores/conversationStore";
 import { invoke } from "@tauri-apps/api/core";
+import { updateConversation } from "../lib/api";
 import type { Conversation } from "../types";
 import { cn, formatTime, truncate } from "../lib/utils";
 
@@ -39,6 +41,9 @@ export function Sidebar() {
   const { conversations, upsertConversation, setConversations, removeConversation } =
     useConversationStore();
   const [query, setQuery] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [savingRename, setSavingRename] = useState(false);
 
   // Load conversations on mount and when switching to chat section.
   useEffect(() => {
@@ -94,6 +99,28 @@ export function Sidebar() {
       if (currentConversationId === id) setCurrentConversation(null);
     } catch (err) {
       console.error("failed to delete conversation", err);
+    }
+  };
+
+  const startRename = (e: React.MouseEvent, conv: Conversation) => {
+    e.stopPropagation();
+    setRenameValue(conv.title);
+    setRenamingId(conv.id);
+  };
+
+  const commitRename = async (conv: Conversation) => {
+    if (savingRename) return;
+    const title = renameValue.trim();
+    setRenamingId(null);
+    if (!title || title === conv.title) return;
+    setSavingRename(true);
+    try {
+      await updateConversation({ id: conv.id, title });
+      upsertConversation({ ...conv, title, updated_at: new Date().toISOString() });
+    } catch (err) {
+      console.error("failed to rename conversation", err);
+    } finally {
+      setSavingRename(false);
     }
   };
 
@@ -189,16 +216,47 @@ export function Sidebar() {
                   )}
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <span className="truncate text-[13px] text-foreground">
-                      {truncate(conv.title, 40)}
-                    </span>
-                    <button
-                      onClick={(e) => deleteConversation(e, conv.id)}
-                      className="hidden shrink-0 rounded p-0.5 text-muted-foreground hover:bg-surface-3 hover:text-destructive group-hover:block cursor-pointer"
-                      title="Delete conversation"
-                    >
-                      <X size={12} />
-                    </button>
+                    {renamingId === conv.id ? (
+                      <input
+                        value={renameValue}
+                        autoFocus
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                        onBlur={() => void commitRename(conv)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void commitRename(conv);
+                          }
+                          if (e.key === "Escape") {
+                            e.preventDefault();
+                            setRenamingId(null);
+                          }
+                        }}
+                        disabled={savingRename}
+                        className="h-6 w-full min-w-0 rounded border border-primary/40 bg-surface px-1.5 text-[13px] text-foreground outline-none"
+                      />
+                    ) : (
+                      <span className="truncate text-[13px] text-foreground">
+                        {truncate(conv.title, 40)}
+                      </span>
+                    )}
+                    <div className="flex shrink-0 items-center">
+                      <button
+                        onClick={(e) => startRename(e, conv)}
+                        className="hidden rounded p-0.5 text-muted-foreground hover:bg-surface-3 hover:text-foreground group-hover:block cursor-pointer"
+                        title="Rename conversation"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        onClick={(e) => deleteConversation(e, conv.id)}
+                        className="hidden rounded p-0.5 text-muted-foreground hover:bg-surface-3 hover:text-destructive group-hover:block cursor-pointer"
+                        title="Delete conversation"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
                   </div>
                   <span className="text-[11px] text-muted-foreground">
                     {formatTime(conv.updated_at)}

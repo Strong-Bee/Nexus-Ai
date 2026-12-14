@@ -55,8 +55,27 @@ pub async fn inference_server_start(
             cfg.executable = Some(PathBuf::from(exec));
         }
     }
-    if let Some(mp) = model_path {
+    if let Some(mp) = model_path.filter(|p| !p.trim().is_empty()) {
         cfg.model_path = Some(PathBuf::from(mp));
+    } else {
+        // Fall back to the remembered model, then the first imported model.
+        let mut chosen = state
+            .get_setting("llama.model.default")
+            .await
+            .filter(|p| !p.trim().is_empty());
+        if chosen.is_none() {
+            if let Ok(models) = repo::list_models(&state.db).await {
+                chosen = models.into_iter().find_map(|m| m.path);
+            }
+        }
+        match chosen {
+            Some(p) => cfg.model_path = Some(PathBuf::from(p)),
+            None => {
+                return Err(AppError::invalid(
+                    "No model selected. Import a GGUF model in Models (or pick one in the chat model menu) first.",
+                ))
+            }
+        }
     }
 
     let exe = crate::inference::server::LlamaServer::detect_executable(&cfg).await;
@@ -190,13 +209,18 @@ pub async fn chat_send(
     let db = state.db.clone();
     let text_msg = payload.message.clone();
     let model_used = cfg.model.clone().unwrap_or_else(|| "local".into());
+    // Shared with the UI so the locally appended assistant bubble has the
+    // same id as the persisted row (edit/delete need a stable id).
+    let assistant_id = crate::core::next_id();
 
     tauri::async_runtime::spawn(async move {
         let conv_stream_id = conv_id_for_task.clone();
+        let assistant_id_for_save = assistant_id.clone();
         let _ = inference
             .stream_chat(
                 &app,
                 &conv_stream_id,
+                &assistant_id,
                 cfg,
                 history,
                 |_full| {
@@ -204,7 +228,7 @@ pub async fn chat_send(
                 },
                 move |full, err| {
                     // Persist assistant message on completion.
-                    let id = crate::core::next_id();
+                    let id = assistant_id_for_save;
                     let content = full.clone();
                     let error = err.clone();
                     let db2 = db.clone();

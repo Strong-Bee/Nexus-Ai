@@ -57,6 +57,16 @@ impl Default for InferenceManager {
     }
 }
 
+/// Struct that releases the active-generation flag when dropped, so any early
+/// return (or panic) can never leave the manager stuck in "generating".
+struct ActiveGuard<'a>(&'a InferenceManager);
+
+impl Drop for ActiveGuard<'_> {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
 impl InferenceManager {
     pub fn new() -> Self {
         Self {
@@ -113,6 +123,7 @@ impl InferenceManager {
         &self,
         app: &tauri::AppHandle,
         conv_id: &str,
+        message_id: &str,
         cfg: InferenceConfig,
         history: Vec<ChatMessage>,
         mut on_token: F,
@@ -125,6 +136,8 @@ impl InferenceManager {
         if !self.try_acquire(conv_id) {
             return Err(AppError::Internal("another generation is already running".into()));
         }
+        // Release the flag on every exit path (error, cancellation or panic).
+        let _active = ActiveGuard(self);
 
         let client = ChatClient::new(&cfg.base_url, cfg.api_key.clone());
         let cancel_flag = self.cancel.clone();
@@ -146,43 +159,50 @@ impl InferenceManager {
             .store(now_secs(), Ordering::SeqCst);
         self.last_token_at.store(0, Ordering::SeqCst);
 
-        let mut stream = client.chat(request).await?;
-
         let mut full = String::new();
         let mut final_usage: Option<String> = None;
         let mut finished = false;
         let mut err: Option<String> = None;
 
-        while let Some(frame) = stream.next().await {
-            // honor cancellation
-            if cancel_flag.load(Ordering::SeqCst) {
-                finished = true;
-                break;
+        // A failed connection (server down/loading, HTTP error) must still emit
+        // `done` and release the flag, so the next message can be sent.
+        match client.chat(request).await {
+            Ok(mut stream) => {
+                while let Some(frame) = stream.next().await {
+                    // honor cancellation
+                    if cancel_flag.load(Ordering::SeqCst) {
+                        finished = true;
+                        break;
+                    }
+                    match frame {
+                        Ok(StreamEvent::Token(tok)) => {
+                            full.push_str(&tok);
+                            tokens_counter.fetch_add(1, Ordering::SeqCst);
+                            last_at.store(now_secs(), Ordering::SeqCst);
+                            // Emit token event.
+                            let _ = app.emit(
+                                "inference://token",
+                                serde_json::json!({
+                                    "conversationId": conv_id,
+                                    "text": full,
+                                    "tokens": tokens_counter.load(Ordering::SeqCst),
+                                }),
+                            );
+                            on_token(&full);
+                        }
+                        Ok(StreamEvent::Usage(u)) => {
+                            final_usage = Some(u.to_string());
+                        }
+                        Ok(StreamEvent::Raw(_)) | Ok(StreamEvent::Done(_)) => {}
+                        Err(e) => {
+                            err = Some(e.to_string());
+                            break;
+                        }
+                    }
+                }
             }
-            match frame {
-                Ok(StreamEvent::Token(tok)) => {
-                    full.push_str(&tok);
-                    tokens_counter.fetch_add(1, Ordering::SeqCst);
-                    last_at.store(now_secs(), Ordering::SeqCst);
-                    // Emit token event.
-                    let _ = app.emit(
-                        "inference://token",
-                        serde_json::json!({
-                            "conversationId": conv_id,
-                            "text": full,
-                            "tokens": tokens_counter.load(Ordering::SeqCst),
-                        }),
-                    );
-                    on_token(&full);
-                }
-                Ok(StreamEvent::Usage(u)) => {
-                    final_usage = Some(u.to_string());
-                }
-                Ok(StreamEvent::Raw(_)) | Ok(StreamEvent::Done(_)) => {}
-                Err(e) => {
-                    err = Some(e.to_string());
-                    break;
-                }
+            Err(e) => {
+                err = Some(e.to_string());
             }
         }
 
@@ -190,6 +210,7 @@ impl InferenceManager {
             "inference://done",
             serde_json::json!({
                 "conversationId": conv_id,
+                "messageId": message_id,
                 "finished": finished,
                 "cancelled": cancel_flag.load(Ordering::SeqCst),
                 "error": err,
@@ -197,7 +218,6 @@ impl InferenceManager {
             }),
         );
 
-        self.release();
         drop(guard);
 
         on_done(full.clone(), err.clone());

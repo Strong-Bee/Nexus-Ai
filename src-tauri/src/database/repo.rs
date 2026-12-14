@@ -199,6 +199,39 @@ pub async fn delete_messages(pool: &SqlitePool, conversation_id: &str) -> AppRes
     Ok(())
 }
 
+/// Update a single message's content (used by the chat "edit" action).
+pub async fn update_message(pool: &SqlitePool, id: &str, content: &str) -> AppResult<()> {
+    let result = sqlx::query("UPDATE messages SET content = ? WHERE id = ?")
+        .bind(content)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("message {id}"))).map_err(Into::into);
+    }
+    // Touch the parent conversation so it sorts to the top.
+    sqlx::query(
+        "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP
+         WHERE id = (SELECT conversation_id FROM messages WHERE id = ?)",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Delete a single message by id.
+pub async fn delete_message(pool: &SqlitePool, id: &str) -> AppResult<()> {
+    let result = sqlx::query("DELETE FROM messages WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("message {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Projects
 // ---------------------------------------------------------------------------

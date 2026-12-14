@@ -97,26 +97,28 @@ export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerPro
                 </div>
               )}
 
-              {/* Model selector (downloaded/imported models) */}
-              {importedModels.length > 0 && (
-                <div className="flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5">
-                  <Cpu size={12} className="text-primary" />
-                  <select
-                    value={chatModelId ?? ""}
-                    onChange={(e) => setChatModel(e.target.value || null)}
-                    className="h-5 max-w-[170px] rounded border-0 bg-transparent text-[11px] text-muted-foreground outline-none cursor-pointer"
-                    title="AI model"
-                  >
-                    <option value="">Model: Auto</option>
-                    {importedModels.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.displayName || m.name}
-                        {m.quantization ? ` · ${m.quantization}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              {/* AI model selector (local GGUF models) — always visible in chat */}
+              <div className="flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5">
+                <Cpu size={12} className="text-primary" />
+                <select
+                  value={chatModelId ?? ""}
+                  onChange={(e) => setChatModel(e.target.value || null)}
+                  className="h-5 max-w-[190px] rounded border-0 bg-transparent text-[11px] text-muted-foreground outline-none cursor-pointer"
+                  title="AI model used for chat"
+                >
+                  <option value="">
+                    {importedModels.length > 0
+                      ? "Model: Auto (running server)"
+                      : "Model: no local models yet"}
+                  </option>
+                  {importedModels.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.displayName || m.name}
+                      {m.quantization ? ` · ${m.quantization}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               {/* Custom agent (role) selector */}
               {enabledAgents.length > 0 && (

@@ -1,12 +1,19 @@
 // Main chat area: message list + composer, with real inference streaming.
 import { useEffect, useRef, useState } from "react";
-import { Bot } from "lucide-react";
+
 import { invoke } from "@tauri-apps/api/core";
 import type { Message } from "../types";
 import { useAppStore } from "../stores/appStore";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
-import { inferenceStatus, runAgent, loadModel } from "../lib/api";
+import {
+  inferenceStatus,
+  inferenceServerStart,
+  runAgent,
+  loadModel,
+  updateMessage,
+  deleteMessage,
+} from "../lib/api";
 import { streamChat, type StreamHandle } from "../lib/stream";
 import { listen } from "@tauri-apps/api/event";
 import { useAgentStore } from "../stores/agentStore";
@@ -77,6 +84,7 @@ export function ChatView() {
   const persistMessage = (m: Message) => {
     invoke("create_message", {
       payload: {
+        id: m.id,
         conversationId: m.conversation_id,
         role: m.role,
         content: m.content,
@@ -178,6 +186,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
           // reply stays visible after the streaming buffer is cleared.
           if (finalText) {
             const assistant = makeMessage({
+              id: info.messageId,
               conversation_id: conversationId,
               role: "assistant",
               content: finalText,
@@ -290,15 +299,39 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     const selectedModel = useModelStore.getState().chatModel();
 
     // Cloud providers always stream directly; local providers need a running server.
-    if (provider && provider.kind !== "local") live = true;
+    const isLocalProvider = !provider || provider.kind === "local";
+    if (!isLocalProvider) live = true;
 
-    // If a downloaded model is selected and no local server is running, load it.
-    if (selectedModel && !live) {
+    if (isLocalProvider && selectedModel) {
+      // Make sure the server is running *this* model (switches if needed;
+      // a no-op when it is already loaded).
       try {
         await loadModel({ modelId: selectedModel.id });
         live = true;
       } catch (e) {
-        console.warn("[nexus-ai] auto-load selected model failed:", e);
+        const msg = `Could not load model "${selectedModel.displayName || selectedModel.name}": ${String(e)}`;
+        setMessages((prev) => [
+          ...prev,
+          makeMessage({
+            conversation_id: conversationId,
+            role: "assistant",
+            content: "",
+            error: msg,
+          }),
+        ]);
+        return;
+      }
+    } else if (
+      isLocalProvider &&
+      !live &&
+      useModelStore.getState().imported.length > 0
+    ) {
+      // "Auto": start the remembered/default model instead of falling back to mock.
+      try {
+        await inferenceServerStart();
+        live = true;
+      } catch (e) {
+        console.warn("[nexus-ai] auto-start server failed:", e);
       }
     }
 
@@ -340,8 +373,36 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     setStreamingContent("");
   };
 
+  /** Persist an edited message and refresh it locally. */
+  const editMessage = async (id: string, content: string) => {
+    await updateMessage(id, content);
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content } : m)));
+  };
+
+  /** Delete a message (with confirmation) from the DB and the view. */
+  const removeMessage = async (m: Message) => {
+    if (!window.confirm("Delete this message? This cannot be undone.")) return;
+    try {
+      await deleteMessage(m.id);
+      setMessages((prev) => prev.filter((x) => x.id !== m.id));
+    } catch (e) {
+      console.error("failed to delete message", e);
+    }
+  };
+
   if (!messages.length && !streamingContent) {
-    return <EmptyState onCreate={sendMessage} />;
+    return (
+      <main className="flex h-full flex-1 flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto">
+          <EmptyHero />
+        </div>
+        <Composer
+          onSend={sendMessage}
+          onStop={stopGeneration}
+          isGenerating={isGenerating}
+        />
+      </main>
+    );
   }
 
   return (
@@ -349,7 +410,12 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
       <div className="flex-1 overflow-y-auto px-4 pt-6">
         <div className="mx-auto max-w-3xl pb-2">
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} />
+            <MessageBubble
+              key={m.id}
+              message={m}
+              onEdit={editMessage}
+              onDelete={removeMessage}
+            />
           ))}
           {streamingContent && (
             <MessageBubble
@@ -375,11 +441,9 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
   );
 }
 
-function EmptyState({ onCreate }: { onCreate: (content: string) => void }) {
-  const [prompt, setPrompt] = useState("");
-
+function EmptyHero() {
   return (
-    <main className="flex h-full flex-1 flex-col items-center justify-center overflow-hidden px-6">
+    <div className="flex min-h-full flex-col items-center justify-center px-6 py-10">
       <div className="w-full max-w-2xl">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <img
@@ -390,40 +454,15 @@ function EmptyState({ onCreate }: { onCreate: (content: string) => void }) {
           />
           <h1 className="text-2xl font-semibold tracking-tight">NEXUS AI Desktop</h1>
           <p className="text-sm text-muted-foreground">
-            Local-first AI assistant. Import a GGUF model, start the server, and chat.
+            Local-first AI assistant. Pick a model below, then start chatting.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-              <Bot size={16} />
-            </div>
-            <div className="w-full">
-              <textarea
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    if (prompt.trim()) onCreate(prompt.trim());
-                  }
-                }}
-                placeholder="Ask me anything, or start with a new conversation…"
-                rows={3}
-                className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted"
-              />
-              <div className="mt-2 flex items-center justify-end">
-                <button
-                  onClick={() => onCreate(prompt.trim())}
-                  disabled={!prompt.trim()}
-                  className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                >
-                  Let&apos;s start
-                </button>
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 rounded-2xl border border-border bg-surface p-5 text-center">
+          <p className="text-sm text-muted-foreground">
+            Type your first message below — use the <span className="text-foreground">Model</span>{" "}
+            menu in the composer to choose which AI model answers.
+          </p>
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-3 text-center">
@@ -439,6 +478,6 @@ function EmptyState({ onCreate }: { onCreate: (content: string) => void }) {
           ))}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

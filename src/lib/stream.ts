@@ -16,6 +16,8 @@ export interface StreamCallbacks {
     cancelled: boolean;
     error?: string | null;
     usage?: string | null;
+    /** Id of the persisted assistant message (matches the DB row). */
+    messageId?: string;
   }) => void;
   /** Called once when generation errors (before onDone). */
   onError?: (message: string) => void;
@@ -79,6 +81,7 @@ export async function streamChat(
       cancelled: boolean;
       error?: string | null;
       usage?: string | null;
+      messageId?: string;
     }>("inference://done", (event) => {
       if (event.payload.conversationId !== opts.conversationId) return;
       if (event.payload.error) cbs.onError?.(event.payload.error);

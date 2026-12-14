@@ -139,6 +139,12 @@ impl ChatClient {
         if !response.status().is_success() {
             let status = response.status();
             let text = response.text().await.unwrap_or_default();
+            if status.as_u16() == 503 {
+                return Err(AppError::Internal(
+                    "The model is still loading on the server. Wait a few seconds and try again."
+                        .into(),
+                ));
+            }
             return Err(AppError::Internal(format!(
                 "server replied {status}: {}",
                 text.chars().take(500).collect::<String>()

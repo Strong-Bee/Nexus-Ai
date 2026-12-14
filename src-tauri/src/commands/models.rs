@@ -181,6 +181,8 @@ pub async fn load_model(
 
     let port = state.llama.start(&cfg, exe).await?;
     let _ = port;
+    // Remember the last successfully loaded model for auto-start / "Auto".
+    let _ = state.set_setting("llama.model.default", &path).await;
 
     Ok(serde_json::json!({
         "loaded": true,

@@ -79,6 +79,8 @@ pub fn run() {
             commands::conversations::search_conversations,
             commands::messages::create_message,
             commands::messages::list_messages,
+            commands::messages::update_message,
+            commands::messages::delete_message,
             commands::messages::clear_messages,
             commands::projects::create_project,
             commands::projects::list_projects,

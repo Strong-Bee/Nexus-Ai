@@ -1,3 +1,41 @@
+## NEXUS AI Desktop — v0.2.0
+
+Chat management + model switching.
+
+### ✨ New
+
+- **Edit messages** — hover any user/assistant message and press **Edit**; edit inline,
+  save with Enter (or the Save button), cancel with Esc.
+- **Delete messages** — per-message **Delete** with a confirmation dialog.
+- **Rename chats** — pencil button on any conversation in the sidebar.
+- **Model menu in chat** — a select in the composer (visible even on an empty chat)
+  lists your local GGUF models. The choice is remembered across restarts and the
+  managed llama-server switches to it automatically before the next message.
+- **“Auto” starts the server** — if models exist and no server is running, sending a
+  message starts the remembered/first model instead of falling back to the demo reply.
+
+### 🐞 Fixes
+
+- **Edit/delete failed with “message not found”** — UI and DB used different message
+  ids; the client id is now reused for user messages, and assistant replies carry the
+  persisted id from the backend.
+- **“another generation is already running” stuck** — a failed connection (server
+  down/loading) left the active flag set; it is now always released and the error is
+  reported, so the next message works.
+- **False “loaded” state** — starting a model while another `llama-server` owned the
+  port is now refused with a clear message instead of silently failing.
+- **503 “Loading model” on first message** — startup now waits until `/v1/models`
+  lists a model; a 503 is shown as “The model is still loading…”.
+- **Last loaded model remembered** for auto-start, including loads from the chat menu.
+
+### ✅ Quality
+
+- 55 Rust tests (incl. message edit/delete), TypeScript + production build green.
+- Live-tested: model switch from the chat menu, edit/delete on new and old messages,
+  rename, server restart while chatting, 503 handling.
+
+---
+
 ## NEXUS AI Desktop — v0.1.2
 
 Maintenance release from a full live walkthrough of every screen and integration

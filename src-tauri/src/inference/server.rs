@@ -179,6 +179,17 @@ impl LlamaServer {
             }
         }
 
+        // Refuse to start when something else already serves this port: a stale
+        // llama-server would answer the health check and we would report success
+        // while our own child fails to bind.
+        let health_url = format!("http://{}:{}/health", cfg.host, cfg.port);
+        if http_get_ok(&health_url).await {
+            return Err(AppError::InvalidArgument(format!(
+                "port {} is already in use by another llama-server. Stop that process or choose a different port in Settings → Model settings.",
+                cfg.port
+            )));
+        }
+
         self.status.send_replace(ServerStatus::Starting);
 
         let mut cmd = Command::new(&exe);
@@ -225,7 +236,6 @@ impl LlamaServer {
 
         let stop_flag = Arc::new(AtomicBool::new(false));
         let port = cfg.port;
-        let host = cfg.host.clone();
 
         *guard = Some(RunningServer {
             child,
@@ -238,10 +248,12 @@ impl LlamaServer {
         drop(guard);
 
         // Wait for the server to accept requests (or fail fast if it exits).
-        let health_url = format!("http://{host}:{port}/health");
+        let models_url = format!("http://{}:{}/v1/models", cfg.host, cfg.port);
         let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
         loop {
-            if http_get_ok(&health_url).await {
+            // `/health` alone can be green before the model is loaded; require a
+            // non-empty model list so the first chat request does not hit a 503.
+            if http_get_ok(&health_url).await && http_models_ready(&models_url).await {
                 break;
             }
 
@@ -367,6 +379,25 @@ fn candidates() -> Vec<PathBuf> {
         }
     }
     out
+}
+
+/// True when `/v1/models` answers and lists at least one model (server ready).
+async fn http_models_ready(url: &str) -> bool {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+        .unwrap_or_default();
+    match client.get(url).send().await {
+        Ok(resp) if resp.status().is_success() => match resp.json::<serde_json::Value>().await {
+            Ok(v) => v
+                .get("data")
+                .and_then(|d| d.as_array())
+                .map(|a| !a.is_empty())
+                .unwrap_or(false),
+            Err(_) => false,
+        },
+        _ => false,
+    }
 }
 
 /// Minimal GET to a URL returning true on 2xx/3xx.

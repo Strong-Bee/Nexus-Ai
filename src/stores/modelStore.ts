@@ -38,7 +38,14 @@ export const useModelStore = create<ModelStore>((set, get) => ({
   loadStates: {},
   activeModelPath: null,
   serverStatus: null,
-  chatModelId: null,
+  // Remember the chat model across restarts.
+  chatModelId: (() => {
+    try {
+      return localStorage.getItem("nexus.chatModelId");
+    } catch {
+      return null;
+    }
+  })(),
 
   setScanned: (items) => set({ scanned: items }),
   setImported: (items) => set({ imported: items }),
@@ -49,7 +56,15 @@ export const useModelStore = create<ModelStore>((set, get) => ({
     set((state) => ({ loadStates: { ...state.loadStates, [id]: s } })),
   setActiveModelPath: (path) => set({ activeModelPath: path }),
   setServerStatus: (status) => set({ serverStatus: status }),
-  setChatModel: (id) => set({ chatModelId: id }),
+  setChatModel: (id) => {
+    try {
+      if (id) localStorage.setItem("nexus.chatModelId", id);
+      else localStorage.removeItem("nexus.chatModelId");
+    } catch {
+      // Storage unavailable — keep the in-memory value only.
+    }
+    set({ chatModelId: id });
+  },
   chatModel: () => {
     const { imported, chatModelId } = get();
     if (!chatModelId) return null;

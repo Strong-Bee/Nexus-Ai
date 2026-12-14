@@ -10,6 +10,8 @@ use crate::database::repo;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateMessagePayload {
+    /// Optional client-generated id; keeps the UI and DB ids identical.
+    pub id: Option<String>,
     pub conversation_id: String,
     pub role: String,
     pub content: String,
@@ -33,7 +35,11 @@ pub async fn create_message(
     state: State<'_, AppState>,
     payload: CreateMessagePayload,
 ) -> AppResult<MessageCreated> {
-    let id = crate::core::next_id();
+    let id = payload
+        .id
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(crate::core::next_id);
     repo::create_message(
         &state.db,
         &id,
@@ -64,4 +70,23 @@ pub async fn list_messages(
 #[tauri::command]
 pub async fn clear_messages(state: State<'_, AppState>, conversation_id: String) -> AppResult<()> {
     repo::delete_messages(&state.db, &conversation_id).await
+}
+
+/// Edit the text of a single message.
+#[tauri::command]
+pub async fn update_message(
+    state: State<'_, AppState>,
+    id: String,
+    content: String,
+) -> AppResult<()> {
+    if content.trim().is_empty() {
+        return Err(crate::core::AppError::invalid("message content cannot be empty"));
+    }
+    repo::update_message(&state.db, &id, &content).await
+}
+
+/// Delete a single message.
+#[tauri::command]
+pub async fn delete_message(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    repo::delete_message(&state.db, &id).await
 }

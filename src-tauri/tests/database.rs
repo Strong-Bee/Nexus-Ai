@@ -118,6 +118,31 @@ async fn conversation_crud_roundtrip() {
 }
 
 #[tokio::test]
+async fn message_edit_and_delete() {
+    let pool = pool_for("msg_edit").await;
+
+    repo::create_conversation(&pool, "c1", "Chat", None, "chat", None, None, None)
+        .await
+        .unwrap();
+    repo::create_message(&pool, "m1", "c1", "user", "hello", None, None, None, None, None, None)
+        .await
+        .unwrap();
+
+    // Edit updates the stored content.
+    repo::update_message(&pool, "m1", "hello, edited").await.unwrap();
+    let msgs = repo::list_messages(&pool, "c1").await.unwrap();
+    assert_eq!(msgs[0].content, "hello, edited");
+
+    // Delete removes only that message.
+    repo::delete_message(&pool, "m1").await.unwrap();
+    assert!(repo::list_messages(&pool, "c1").await.unwrap().is_empty());
+
+    // Unknown ids are reported as not found.
+    assert!(repo::update_message(&pool, "missing", "x").await.is_err());
+    assert!(repo::delete_message(&pool, "missing").await.is_err());
+}
+
+#[tokio::test]
 async fn project_crud_and_files() {
     let pool = pool_for("project_crud").await;
 
