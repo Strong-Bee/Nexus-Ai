@@ -130,7 +130,45 @@ async fn import_if_needed(state: &AppState, path: &PathBuf) {
     let _ = repo::set_default_model(&state.db, &id).await;
 }
 
-/// Build a server config from stored settings + the chosen model.
+/// Start the optional local HTTP API server if enabled in settings.
+pub async fn maybe_start_http(state: AppState) {
+    let enabled = state
+        .get_setting("api.server.enabled")
+        .await
+        .unwrap_or_else(|| "false".into());
+    if enabled != "true" || state.http.is_running() {
+        return;
+    }
+    let port: u16 = state
+        .get_setting("api.server.port")
+        .await
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8081);
+    let require_auth = state
+        .get_setting("api.server.require_auth")
+        .await
+        .map(|v| v == "true")
+        .unwrap_or(false);
+    let auth_key = state.get_setting("api.server.api_key").await;
+    let host = state
+        .get_setting("llama.server.host")
+        .await
+        .unwrap_or_else(|| "127.0.0.1".into());
+    let inference_port: u16 = state
+        .get_setting("llama.server.port")
+        .await
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8080);
+    let upstream = format!("http://{host}:{inference_port}/v1");
+    match state
+        .http
+        .start(port, upstream, None, require_auth, auth_key)
+        .await
+    {
+        Ok(p) => tracing::info!(target: "nexus_ai", "local API server listening on 127.0.0.1:{p}"),
+        Err(e) => tracing::warn!(target: "nexus_ai", "failed to start API server: {e}"),
+    }
+}
 async fn build_config(state: &AppState, model_path: &PathBuf) -> ServerConfig {
     let mut cfg = ServerConfig::default();
     if let Some(h) = state.get_setting("llama.server.host").await {

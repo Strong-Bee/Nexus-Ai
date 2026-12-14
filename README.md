@@ -88,11 +88,11 @@ See `PROMPT.md` §17 for the phased development plan:
 
 1. ✅ **Phase 1** — Tauri scaffold, React/TS, layout, SQLite, command architecture
 2. ✅ **Phase 2** — llama.cpp integration, GGUF management, streaming chat
-3. ⏳ **Phase 3** — Provider abstraction, cloud providers
+3. ✅ **Phase 3** — Provider abstraction (local + cloud), OS-keychain API keys, provider-aware chat
 4. ⏳ **Phase 4** — MCP client
-5. ⏳ **Phase 5** — Agent engine, tool calling, permissions
+5. ⏳ **Phase 5** — Agent execution engine, tool calling, permissions
 6. ⏳ **Phase 6** — Projects, file assistant
-7. ⏳ **Phase 7** — Local HTTP API, monitoring
+7. ✅ **Phase 7** — Local HTTP API (Axum) + monitoring panel
 8. ⏳ **Phase 8** — Tests, hardening, installer, release
 
 ## License

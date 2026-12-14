@@ -10,6 +10,7 @@ use crate::core::AppResult;
 use crate::database;
 use crate::download::DownloadManager;
 use crate::inference::{InferenceManager, LlamaServer};
+use crate::server::HttpServer;
 
 /// All app data / runtime state.
 #[derive(Clone)]
@@ -24,6 +25,8 @@ pub struct AppState {
     pub inference: Arc<InferenceManager>,
     /// Active model downloads (for cancellation).
     pub downloads: Arc<DownloadManager>,
+    /// Optional local HTTP API server.
+    pub http: Arc<HttpServer>,
 }
 
 /// Non-database runtime state (server lifecycle, model loading, etc.).
@@ -71,6 +74,7 @@ impl AppState {
             llama: Arc::new(LlamaServer::new()),
             inference: Arc::new(InferenceManager::new()),
             downloads: Arc::new(DownloadManager::new()),
+            http: Arc::new(HttpServer::new()),
         })
     }
 

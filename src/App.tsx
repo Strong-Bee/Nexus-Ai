@@ -10,6 +10,7 @@ import { SettingsPage } from "./features/settings/SettingsPage";
 import { AgentsPage } from "./features/agents/AgentsPage";
 import { VirtualOffice } from "./features/office/VirtualOffice";
 import { ProvidersPage } from "./features/providers/ProvidersPage";
+import { MonitorPage } from "./features/monitor/MonitorPage";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
@@ -92,6 +93,7 @@ export default function App() {
           {view === "settings" && <SettingsPage />}
           {view === "models" && <ModelLibrary />}
           {view === "providers" && <ProvidersPage />}
+          {view === "monitor" && <MonitorPage />}
           {view === "mcp" && (
             <PlaceholderView
               title="MCP Servers"

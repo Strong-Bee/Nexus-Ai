@@ -1,6 +1,7 @@
 // Application sidebar: navigation, conversation history, and search.
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   Bot,
   Building2,
   FolderKanban,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { id: "models", label: "Models", icon: Bot },
   { id: "providers", label: "Providers", icon: Globe },
   { id: "agents", label: "Agents", icon: Sparkles },
+  { id: "monitor", label: "Monitor", icon: Activity },
 ] as const;
 
 export function Sidebar() {

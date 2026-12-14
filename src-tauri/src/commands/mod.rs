@@ -15,6 +15,7 @@ pub mod models;
 pub mod projects;
 pub mod providers;
 pub mod settings;
+pub mod system;
 
 use tauri::Manager;
 use crate::core::AppError;

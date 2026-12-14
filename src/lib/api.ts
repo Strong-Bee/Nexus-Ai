@@ -216,6 +216,31 @@ export const setProviderKey = (id: string, apiKey: string) =>
 export const testSavedProvider = (id: string) =>
   cmd<ProviderTestResult>("test_saved_provider", { id });
 
+// ---- Monitoring & local server -------------------------------------------
+
+export interface SystemStatsResponse {
+  system: {
+    cpuPercent: number;
+    memUsed: number;
+    memTotal: number;
+    cpus: number;
+    processes: number;
+  };
+  server: unknown;
+  generation: {
+    running: boolean;
+    tokens: number;
+    startedAt: number;
+    lastTokenAt: number;
+  };
+  http: { running: boolean; port: number };
+}
+
+export const systemStats = () => cmd<SystemStatsResponse>("system_stats");
+export const startHttpServer = () => cmd<{ running: boolean; port: number }>("start_http_server");
+export const stopHttpServer = () => cmd<void>("stop_http_server");
+export const httpServerStatus = () => cmd<{ running: boolean; port: number }>("http_server_status");
+
 // ---- Agents ---------------------------------------------------------------
 
 export interface Agent {

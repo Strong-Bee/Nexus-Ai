@@ -12,8 +12,10 @@ pub mod database;
 pub mod download;
 pub mod inference;
 pub mod models;
+pub mod monitoring;
 pub mod providers;
 pub mod security;
+pub mod server;
 mod startup;
 
 use core::AppState;
@@ -57,7 +59,8 @@ pub fn run() {
             tracing::info!(target: "nexus_ai", "NEXUS AI Desktop backend initialized");
             // Auto-detect a model and start the local server (if enabled).
             tauri::async_runtime::spawn(async move {
-                startup::auto_start_engine(startup_state).await;
+                startup::auto_start_engine(startup_state.clone()).await;
+                startup::maybe_start_http(startup_state).await;
             });
             Ok(())
         })
@@ -97,6 +100,10 @@ pub fn run() {
             commands::providers::has_provider_key,
             commands::providers::set_provider_key,
             commands::providers::test_saved_provider,
+            commands::system::start_http_server,
+            commands::system::stop_http_server,
+            commands::system::http_server_status,
+            commands::system::system_stats,
             commands::agents::create_agent,
             commands::agents::list_agents,
             commands::agents::get_agent,

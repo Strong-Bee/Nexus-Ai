@@ -32,6 +32,9 @@ tokio-util = { version = "0.7", features = ["io"] }
 parking_lot = "0.12"
 regex = "1"
 keyring = { version = "3", features = ["windows-native"] }
+axum = "0.7"
+tower-http = { version = "0.6", features = ["cors"] }
+sysinfo = "0.32"
 
 [profile.release]
 codegen-units = 1
