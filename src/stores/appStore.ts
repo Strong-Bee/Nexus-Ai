@@ -47,7 +47,7 @@ export const useAppStore = create<AppState>((set) => ({
   isGenerating: false,
   sidebarCollapsed: false,
 
-  setView: (view) => set({ view }),
+  setView: (view) => set({ view, activeSidebar: view }),
   setActiveSidebar: (section) => set({ activeSidebar: section }),
   setCurrentConversation: (id) => set({ currentConversationId: id }),
   setIsGenerating: (v) => set({ isGenerating: v }),

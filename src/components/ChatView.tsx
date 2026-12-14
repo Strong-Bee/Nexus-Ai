@@ -50,6 +50,7 @@ export function ChatView() {
   const [isGenerating, setIsGenerating] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<StreamHandle | null>(null);
+  const streamedRef = useRef("");
 
   // Load messages when conversation changes.
   useEffect(() => {
@@ -148,6 +149,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     setIsGenerating(true);
     setGlobalGenerating(true);
     setStreamingContent("");
+    streamedRef.current = "";
     const handle = await streamChat(
       {
         conversationId,
@@ -158,7 +160,10 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         model,
       },
       {
-        onToken: (text) => setStreamingContent(text),
+        onToken: (text) => {
+          streamedRef.current = text;
+          setStreamingContent(text);
+        },
         onError: (err) => {
           console.error("[nexus-ai] stream error:", err);
           setStreamingContent((prev) =>
@@ -168,25 +173,22 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         onDone: (info) => {
           const finalText = info.error
             ? `⚠️ Inference error: ${info.error}`
-            : undefined;
-          // The backend persists the assistant message; append it locally.
-          const assistant = makeMessage({
-            conversation_id: conversationId,
-            role: "assistant",
-            content: finalText ?? "",
-            model: "local",
-            provider: "local",
-            error: info.error ?? null,
-          });
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            // Avoid duplicating if we already appended a streaming placeholder.
-            if (last && last.role === "assistant" && last.id === "__streaming__") {
-              return prev;
-            }
-            return info.error ? [...prev, assistant] : prev;
-          });
+            : streamedRef.current;
+          // The backend persists the assistant message; mirror it locally so the
+          // reply stays visible after the streaming buffer is cleared.
+          if (finalText) {
+            const assistant = makeMessage({
+              conversation_id: conversationId,
+              role: "assistant",
+              content: finalText,
+              model: "local",
+              provider: "local",
+              error: info.error ?? null,
+            });
+            setMessages((prev) => [...prev, assistant]);
+          }
           setStreamingContent("");
+          streamedRef.current = "";
           setIsGenerating(false);
           setGlobalGenerating(false);
           handleRef.current = null;

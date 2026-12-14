@@ -47,85 +47,76 @@ export async function streamChat(
 ): Promise<StreamHandle> {
   let unlistenToken: UnlistenFn | null = null;
   let unlistenDone: UnlistenFn | null = null;
-  let settled = false;
-
+  let finished = false;
+  let finish: () => void = () => {};
   const done = new Promise<void>((resolve) => {
-    (async () => {
-      const [unToken, unDone] = await Promise.all([
-        listen<{ conversationId: string; text: string; tokens: number }>(
-          "inference://token",
-          (event) => {
-            if (event.payload.conversationId !== opts.conversationId) return;
-            cbs.onToken?.(event.payload.text, event.payload.tokens);
-          }
-        ),
-        listen<{
-          conversationId: string;
-          finished: boolean;
-          cancelled: boolean;
-          error?: string | null;
-          usage?: string | null;
-        }>("inference://done", (event) => {
-          if (event.payload.conversationId !== opts.conversationId) return;
-          if (event.payload.error) cbs.onError?.(event.payload.error);
-          cbs.onDone?.(event.payload);
-        }),
-      ]);
-      unlistenToken = unToken;
-      unlistenDone = unDone;
-
-      // Trigger the backend generation.
-      try {
-        await chatSend({
-          conversationId: opts.conversationId,
-          message: opts.message,
-          history: opts.history,
-          model: opts.model,
-          temperature: opts.temperature,
-          topP: opts.topP,
-          systemPrompt: opts.systemPrompt,
-          providerId: opts.providerId,
-        });
-      } catch (e) {
-        if (!settled) {
-          settled = true;
-          cbs.onError?.(String(e));
-        }
-        cleanup();
-        resolve();
-        return;
-      }
-
-      // Wait for the "done" event. Keep listeners alive for the whole stream.
-      await waitForDone(opts.conversationId);
-      cleanup();
+    finish = () => {
+      if (finished) return;
+      finished = true;
       resolve();
-    })();
+    };
   });
 
-  function cleanup() {
+  const cleanup = () => {
     unlistenToken?.();
     unlistenDone?.();
-  }
+    unlistenToken = null;
+    unlistenDone = null;
+  };
+
+  // Attach listeners *before* asking the backend to generate.
+  const [unToken, unDone] = await Promise.all([
+    listen<{ conversationId: string; text: string; tokens: number }>(
+      "inference://token",
+      (event) => {
+        if (event.payload.conversationId !== opts.conversationId) return;
+        cbs.onToken?.(event.payload.text, event.payload.tokens);
+      }
+    ),
+    listen<{
+      conversationId: string;
+      finished: boolean;
+      cancelled: boolean;
+      error?: string | null;
+      usage?: string | null;
+    }>("inference://done", (event) => {
+      if (event.payload.conversationId !== opts.conversationId) return;
+      if (event.payload.error) cbs.onError?.(event.payload.error);
+      cbs.onDone?.(event.payload);
+      finish();
+    }),
+  ]);
+  unlistenToken = unToken;
+  unlistenDone = unDone;
+
+  // Kick off generation; do not block returning the handle (Stop must work
+  // while the stream is running).
+  void chatSend({
+    conversationId: opts.conversationId,
+    message: opts.message,
+    history: opts.history,
+    model: opts.model,
+    temperature: opts.temperature,
+    topP: opts.topP,
+    systemPrompt: opts.systemPrompt,
+    providerId: opts.providerId,
+  }).catch((e) => {
+    const msg = String(e);
+    cbs.onError?.(msg);
+    // Signal completion so the UI can clear its "generating" state.
+    cbs.onDone?.({ finished: false, cancelled: false, error: msg });
+    finish();
+  });
+
+  void done.then(cleanup);
 
   const cancel = async () => {
     try {
       await chatStop();
     } catch {
-      // ignore
+      // Ignore — the stream may already have finished.
     }
   };
 
   return { cancel, done };
-}
-
-/** Resolve when the backend emits `inference://done` for this conversation. */
-function waitForDone(conversationId: string): Promise<void> {
-  return new Promise((resolve) => {
-    const unlisten = listen<{ conversationId: string }>("inference://done", (event) => {
-      if (event.payload.conversationId !== conversationId) return;
-      unlisten.then((fn) => fn());
-      resolve();
-    });
-  });
 }

@@ -37,6 +37,7 @@ pub struct RunningServer {
     pub child: Child,
     pub pid: u32,
     pub port: u16,
+    pub model_path: Option<PathBuf>,
     pub stop_flag: Arc<AtomicBool>,
 }
 
@@ -130,7 +131,10 @@ impl LlamaServer {
             }
         }
         #[cfg(not(windows))]
-        if let Ok(found) = std::process::Command::new("which").arg("llama-server").output() {
+        if let Ok(found) = std::process::Command::new("which")
+            .arg("llama-server")
+            .output()
+        {
             if found.status.success() {
                 let path = String::from_utf8_lossy(&found.stdout);
                 if let Some(first) = path.lines().next() {
@@ -146,12 +150,22 @@ impl LlamaServer {
     }
 
     /// Start the server with `cfg`. Returns the chosen port.
+    /// If a server is already running with a different model (or port), it is
+    /// stopped first so that loading another model actually switches it.
     pub async fn start(&self, cfg: &ServerConfig, exe: PathBuf) -> AppResult<u16> {
         let mut guard = self.inner.lock().await;
-        if let Some(running) = guard.as_mut() {
-            // Already running — nothing to do.
-            let _ = running;
-            return Ok(cfg.port);
+        if let Some(running) = guard.as_ref() {
+            let same_target = running.model_path == cfg.model_path && running.port == cfg.port;
+            if same_target {
+                // Already running the requested model — nothing to do.
+                return Ok(cfg.port);
+            }
+            // Different model/port: tear down the current server first.
+            if let Some(running) = guard.take() {
+                running.stop_flag.store(true, Ordering::SeqCst);
+                self.kill_child(running).await;
+            }
+            self.status.send_replace(ServerStatus::Stopped);
         }
 
         if let Some(model) = &cfg.model_path {
@@ -193,7 +207,10 @@ impl LlamaServer {
         }
 
         let child = cmd.spawn().map_err(|e| {
-            AppError::InvalidArgument(format!("failed to launch llama-server ({}): {e}", exe.display()))
+            AppError::InvalidArgument(format!(
+                "failed to launch llama-server ({}): {e}",
+                exe.display()
+            ))
         })?;
         let pid = child
             .id()
@@ -201,37 +218,57 @@ impl LlamaServer {
 
         let stop_flag = Arc::new(AtomicBool::new(false));
         let port = cfg.port;
-
-        // Health poll in the background until healthy/parent decides.
-        let flag = stop_flag.clone();
         let host = cfg.host.clone();
-        tokio::spawn(async move {
-            let mut attempts = 0u8;
-            loop {
-                if flag.load(Ordering::SeqCst) {
-                    break;
-                }
-                // try health
-                let url = format!("http://{}:{}/health", host, port);
-                if http_get_ok(&url).await {
-                    break;
-                }
-                attempts += 1;
-                if attempts >= 60 {
-                    break; // ~60s
-                }
-                tokio::time::sleep(Duration::from_millis(1000)).await;
-            }
-        });
 
         *guard = Some(RunningServer {
             child,
             pid,
             port,
+            model_path: cfg.model_path.clone(),
             stop_flag,
         });
-        self.status
-            .send_replace(ServerStatus::Running { pid, port });
+        // Release the lock while waiting so `stop`/status remain usable.
+        drop(guard);
+
+        // Wait for the server to accept requests (or fail fast if it exits).
+        let health_url = format!("http://{host}:{port}/health");
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
+        loop {
+            if http_get_ok(&health_url).await {
+                break;
+            }
+
+            // Did the child exit early (e.g. bad model file)?
+            {
+                let mut guard = self.inner.lock().await;
+                if let Some(running) = guard.as_mut() {
+                    if running.pid == pid {
+                        if let Ok(Some(status)) = running.child.try_wait() {
+                            let _ = guard.take();
+                            let msg = format!("llama-server exited during startup ({status})");
+                            self.status.send_replace(ServerStatus::Error(msg.clone()));
+                            return Err(AppError::Internal(msg));
+                        }
+                    }
+                } else {
+                    // Someone stopped it while we were waiting.
+                    return Ok(port);
+                }
+            }
+
+            if tokio::time::Instant::now() >= deadline {
+                self.stop().await?;
+                let msg = "llama-server did not become ready within 120s".to_string();
+                self.status.send_replace(ServerStatus::Error(msg.clone()));
+                return Err(AppError::Internal(msg));
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+
+        if matches!(self.status(), ServerStatus::Starting) {
+            self.status
+                .send_replace(ServerStatus::Running { pid, port });
+        }
 
         Ok(port)
     }
@@ -277,18 +314,47 @@ fn candidates() -> Vec<PathBuf> {
     let mut out = Vec::new();
 
     if let Ok(home) = std::env::var("HOME") {
-        out.push(PathBuf::from(&home).join(".llama").join("bin").join(SERVER_EXE[0]));
-        out.push(PathBuf::from(&home).join("llama.cpp").join("build").join("bin").join(SERVER_EXE[0]));
-        out.push(PathBuf::from(&home).join("llama.cpp").join("build").join(SERVER_EXE[0]));
+        out.push(
+            PathBuf::from(&home)
+                .join(".llama")
+                .join("bin")
+                .join(SERVER_EXE[0]),
+        );
+        out.push(
+            PathBuf::from(&home)
+                .join("llama.cpp")
+                .join("build")
+                .join("bin")
+                .join(SERVER_EXE[0]),
+        );
+        out.push(
+            PathBuf::from(&home)
+                .join("llama.cpp")
+                .join("build")
+                .join(SERVER_EXE[0]),
+        );
     }
     #[cfg(windows)]
     {
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            out.push(PathBuf::from(&local).join("llama.cpp").join("llama-server.exe"));
-            out.push(PathBuf::from(&local).join("Programs").join("llama").join("llama-server.exe"));
+            out.push(
+                PathBuf::from(&local)
+                    .join("llama.cpp")
+                    .join("llama-server.exe"),
+            );
+            out.push(
+                PathBuf::from(&local)
+                    .join("Programs")
+                    .join("llama")
+                    .join("llama-server.exe"),
+            );
         }
         if let Ok(prog) = std::env::var("ProgramFiles") {
-            out.push(PathBuf::from(&prog).join("llama.cpp").join("llama-server.exe"));
+            out.push(
+                PathBuf::from(&prog)
+                    .join("llama.cpp")
+                    .join("llama-server.exe"),
+            );
         }
     }
     out

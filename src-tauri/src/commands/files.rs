@@ -65,6 +65,12 @@ fn ensure_allowed(roots: &[PathBuf], target: &Path) -> AppResult<PathBuf> {
     ))
 }
 
+/// Strip the Windows extended-length prefix (`\\?\`) for display.
+fn display_path(p: &Path) -> String {
+    let s = p.display().to_string();
+    s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+}
+
 #[tauri::command]
 pub async fn fs_allowed_roots(state: State<'_, AppState>) -> AppResult<Vec<String>> {
     Ok(allowed_roots(&state)
@@ -97,9 +103,13 @@ pub async fn fs_read(
     let limit = max_bytes.unwrap_or(2 * 1024 * 1024) as usize;
     let bytes = std::fs::read(&target)?;
     let truncated = bytes.len() > limit;
-    let slice = if truncated { &bytes[..limit] } else { &bytes[..] };
+    let slice = if truncated {
+        &bytes[..limit]
+    } else {
+        &bytes[..]
+    };
     Ok(FileContent {
-        path: target.display().to_string(),
+        path: display_path(&target),
         content: String::from_utf8_lossy(slice).into_owned(),
         size_bytes: bytes.len() as u64,
         truncated,
@@ -126,7 +136,7 @@ pub async fn fs_write(
     }
     std::fs::write(&target, content.as_bytes())?;
     Ok(WriteResult {
-        path: target.display().to_string(),
+        path: display_path(&target),
         size_bytes: content.len() as u64,
     })
 }
@@ -141,10 +151,7 @@ pub struct DirEntryInfo {
 }
 
 #[tauri::command]
-pub async fn fs_list(
-    state: State<'_, AppState>,
-    dir: String,
-) -> AppResult<Vec<DirEntryInfo>> {
+pub async fn fs_list(state: State<'_, AppState>, dir: String) -> AppResult<Vec<DirEntryInfo>> {
     let roots = allowed_roots(&state).await;
     let target = ensure_allowed(&roots, Path::new(&dir))?;
     if !target.is_dir() {
@@ -157,7 +164,7 @@ pub async fn fs_list(
         let meta = entry.metadata().ok();
         out.push(DirEntryInfo {
             name: entry.file_name().to_string_lossy().into_owned(),
-            path: path.display().to_string(),
+            path: display_path(&path),
             is_dir: meta.as_ref().map(|m| m.is_dir()).unwrap_or(false),
             size_bytes: meta.map(|m| m.len()).unwrap_or(0),
         });

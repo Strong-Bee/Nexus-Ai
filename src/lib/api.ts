@@ -20,7 +20,30 @@ async function cmd<T>(command: string, args?: Record<string, unknown>): Promise<
   try {
     return await invoke<T>(command, args);
   } catch (e) {
-    throw new Error(typeof e === "string" ? e : JSON.stringify(e));
+    throw new Error(errorMessage(e));
+  }
+}
+
+/** Turn a Tauri rejection into a readable message.
+ *  Rust serializes `AppError` as `{"code":"...","message":"..."}`. */
+function errorMessage(e: unknown): string {
+  if (typeof e === "string") {
+    try {
+      const parsed = JSON.parse(e) as { message?: unknown };
+      if (parsed && typeof parsed.message === "string") return parsed.message;
+    } catch {
+      // Not JSON — use the raw string.
+    }
+    return e;
+  }
+  if (e && typeof e === "object" && "message" in e) {
+    const msg = (e as { message?: unknown }).message;
+    if (typeof msg === "string") return msg;
+  }
+  try {
+    return JSON.stringify(e);
+  } catch {
+    return String(e);
   }
 }
 

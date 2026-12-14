@@ -296,7 +296,7 @@ export function ProvidersPage() {
                     </div>
                     <div className="mt-1 font-mono text-[11px] opacity-90">
                       {testResult.status != null && <div>HTTP {testResult.status}</div>}
-                      {testResult.ok && <div>{testResult.latencyMs} ms{testResult.modelCount != null ? ` · ${testResult.modelCount} models` : ""}</div>}
+                      {testResult.ok && <div>{testResult.latencyMs} ms{testResult.modelCount != null ? ` · ${testResult.modelCount} model${testResult.modelCount === 1 ? "" : "s"}` : ""}</div>}
                       {testResult.error && <div className="break-words">{testResult.error}</div>}
                     </div>
                   </div>

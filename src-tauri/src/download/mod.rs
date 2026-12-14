@@ -23,9 +23,9 @@ pub const LAZ_CATALOG: &str = "https://local-ai-zone.github.io/gguf_models.json"
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelListing {
-    pub source: String,        // "huggingface" | "localaizone"
-    pub name: String,          // display name
-    pub repo: Option<String>,  // HF repo id
+    pub source: String,       // "huggingface" | "localaizone"
+    pub name: String,         // display name
+    pub repo: Option<String>, // HF repo id
     pub filename: String,
     pub quant: Option<String>,
     pub size_bytes: Option<i64>,
@@ -72,25 +72,25 @@ pub struct DownloadDone {
 #[derive(Debug, Clone, Deserialize)]
 struct LazModel {
     #[serde(rename = "modelName", default)]
-    model_name: String,
+    model_name: Option<String>,
     #[serde(rename = "quantFormat", default)]
-    quant_format: String,
+    quant_format: Option<String>,
     #[serde(rename = "fileSize", default)]
-    file_size: i64,
+    file_size: Option<i64>,
     #[serde(rename = "directDownloadLink", default)]
-    direct_download_link: String,
+    direct_download_link: Option<String>,
     #[serde(rename = "modelId", default)]
-    model_id: String,
+    model_id: Option<String>,
     #[serde(rename = "filename", default)]
-    filename: String,
+    filename: Option<String>,
     #[serde(rename = "minRamGB", default)]
-    min_ram_gb: i64,
+    min_ram_gb: Option<i64>,
     #[serde(rename = "gpuRequired", default)]
-    gpu_required: bool,
+    gpu_required: Option<bool>,
     #[serde(rename = "downloadCount", default)]
-    download_count: i64,
+    download_count: Option<i64>,
     #[serde(rename = "shardParts", default)]
-    shard_parts: i64,
+    shard_parts: Option<i64>,
 }
 
 static LAZ_CACHE: OnceLock<Mutex<Option<(Instant, Arc<Vec<LazModel>>)>>> = OnceLock::new();
@@ -109,11 +109,10 @@ async fn load_laz_catalog() -> AppResult<Arc<Vec<LazModel>>> {
         .timeout(Duration::from_secs(60))
         .build()
         .unwrap_or_default();
-    let resp = client
-        .get(LAZ_CATALOG)
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(format!("failed to load Local AI Zone catalog: {e}")))?;
+    let resp =
+        client.get(LAZ_CATALOG).send().await.map_err(|e| {
+            AppError::Internal(format!("failed to load Local AI Zone catalog: {e}"))
+        })?;
     if !resp.status().is_success() {
         return Err(AppError::Internal(format!(
             "Local AI Zone catalog returned {}",
@@ -139,33 +138,46 @@ pub async fn local_ai_zone_search(query: &str, limit: usize) -> AppResult<Vec<Mo
     let mut matches: Vec<&LazModel> = catalog
         .iter()
         .filter(|m| {
+            // Skip entries without a usable download link.
+            if m.direct_download_link
+                .as_deref()
+                .map(|s| s.trim().is_empty())
+                .unwrap_or(true)
+            {
+                return false;
+            }
             if q.is_empty() {
                 return true;
             }
-            m.model_name.to_lowercase().contains(&q)
-                || m.model_id.to_lowercase().contains(&q)
-                || m.quant_format.to_lowercase().contains(&q)
+            let name = m.model_name.as_deref().unwrap_or("").to_lowercase();
+            let repo = m.model_id.as_deref().unwrap_or("").to_lowercase();
+            let quant = m.quant_format.as_deref().unwrap_or("").to_lowercase();
+            name.contains(&q) || repo.contains(&q) || quant.contains(&q)
         })
         .collect();
 
     // Most downloaded first.
-    matches.sort_by(|a, b| b.download_count.cmp(&a.download_count));
+    matches.sort_by(|a, b| {
+        b.download_count
+            .unwrap_or(0)
+            .cmp(&a.download_count.unwrap_or(0))
+    });
     matches.truncate(limit.clamp(1, 100));
 
     Ok(matches
         .into_iter()
         .map(|m| ModelListing {
             source: "localaizone".into(),
-            name: m.model_name.clone(),
-            repo: Some(m.model_id.clone()),
-            filename: m.filename.clone(),
-            quant: Some(m.quant_format.clone()),
-            size_bytes: Some(m.file_size),
-            ram_gb: Some(m.min_ram_gb),
-            gpu_required: Some(m.gpu_required),
-            downloads: Some(m.download_count),
-            download_url: m.direct_download_link.clone(),
-            shards: if m.shard_parts > 0 { m.shard_parts } else { 1 },
+            name: m.model_name.clone().unwrap_or_default(),
+            repo: m.model_id.clone(),
+            filename: m.filename.clone().unwrap_or_default(),
+            quant: m.quant_format.clone(),
+            size_bytes: m.file_size.filter(|v| *v > 0),
+            ram_gb: m.min_ram_gb.filter(|v| *v > 0),
+            gpu_required: m.gpu_required,
+            downloads: m.download_count,
+            download_url: m.direct_download_link.clone().unwrap_or_default(),
+            shards: m.shard_parts.unwrap_or(1).max(1),
         })
         .collect())
 }
@@ -176,14 +188,41 @@ pub async fn local_ai_zone_search(query: &str, limit: usize) -> AppResult<Vec<Mo
 
 fn encode_path_segment(path: &str) -> String {
     // Keep slashes (repo subdirs); percent-encode spaces and a few unsafe chars.
-    path.replace(' ', "%20").replace('#', "%23").replace('?', "%3F")
+    path.replace(' ', "%20")
+        .replace('#', "%23")
+        .replace('?', "%3F")
+}
+
+/// Normalize user input into an `owner/name` repo id.
+/// Accepts `owner/name`, `https://huggingface.co/owner/name`, and `owner/name/tree/main`.
+fn normalize_hf_repo(input: &str) -> String {
+    let mut s = input.trim();
+    for prefix in [
+        "https://huggingface.co/",
+        "http://huggingface.co/",
+        "huggingface.co/",
+    ] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            s = rest;
+            break;
+        }
+    }
+    if let Some((head, _)) = s.split_once("/tree/") {
+        s = head;
+    }
+    if let Some((head, _)) = s.split_once("/blob/") {
+        s = head;
+    }
+    s.trim_end_matches('/').trim_end_matches(".git").to_string()
 }
 
 /// List `.gguf` files in a Hugging Face repo.
 pub async fn huggingface_list_files(repo: &str) -> AppResult<Vec<ModelFile>> {
-    let repo = repo.trim().trim_matches('/');
+    let repo = normalize_hf_repo(repo);
     if repo.is_empty() || !repo.contains('/') {
-        return Err(AppError::invalid("repo must look like 'owner/name'"));
+        return Err(AppError::invalid(
+            "repo must look like 'owner/name' (e.g. bartowski/Qwen2.5-7B-Instruct-GGUF)",
+        ));
     }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
@@ -196,10 +235,16 @@ pub async fn huggingface_list_files(repo: &str) -> AppResult<Vec<ModelFile>> {
         .await
         .map_err(|e| AppError::Internal(format!("Hugging Face request failed: {e}")))?;
     if !resp.status().is_success() {
-        return Err(AppError::Internal(format!(
-            "Hugging Face returned {} for {repo}",
-            resp.status()
-        )));
+        let status = resp.status();
+        return Err(match status.as_u16() {
+            401 | 404 => AppError::not_found(format!(
+                "Hugging Face repo '{repo}' was not found or is private. Check the owner/name."
+            )),
+            429 => AppError::Internal(
+                "Hugging Face is rate limiting requests. Try again in a minute.".into(),
+            ),
+            _ => AppError::Internal(format!("Hugging Face returned {status} for '{repo}'")),
+        });
     }
     let json: serde_json::Value = resp
         .json()
@@ -215,10 +260,11 @@ pub async fn huggingface_list_files(repo: &str) -> AppResult<Vec<ModelFile>> {
             if !name.to_lowercase().ends_with(".gguf") {
                 continue;
             }
-            let size = sib
-                .get("size")
-                .and_then(|v| v.as_i64())
-                .or_else(|| sib.get("lfs").and_then(|l| l.get("size")).and_then(|v| v.as_i64()));
+            let size = sib.get("size").and_then(|v| v.as_i64()).or_else(|| {
+                sib.get("lfs")
+                    .and_then(|l| l.get("size"))
+                    .and_then(|v| v.as_i64())
+            });
             files.push(ModelFile {
                 download_url: format!(
                     "https://huggingface.co/{repo}/resolve/main/{}",
@@ -306,7 +352,11 @@ pub async fn download_model(
     std::fs::create_dir_all(&dest_dir)?;
 
     let cancel = Arc::new(AtomicBool::new(false));
-    manager.cancels.lock().await.insert(id.to_string(), cancel.clone());
+    manager
+        .cancels
+        .lock()
+        .await
+        .insert(id.to_string(), cancel.clone());
 
     let result = do_download(app, id, url, filename, parts, &dest_dir, overwrite, &cancel).await;
 
@@ -381,7 +431,10 @@ async fn do_download(
                 // Remove the partial file so it can be retried cleanly.
                 drop(file);
                 let _ = tokio::fs::remove_file(&dest).await;
-                let _ = app.emit("download://error", serde_json::json!({ "id": id, "error": "cancelled" }));
+                let _ = app.emit(
+                    "download://error",
+                    serde_json::json!({ "id": id, "error": "cancelled" }),
+                );
                 return Err(AppError::Internal("cancelled".into()));
             }
             let chunk = chunk.map_err(|e| AppError::Internal(format!("stream error: {e}")))?;

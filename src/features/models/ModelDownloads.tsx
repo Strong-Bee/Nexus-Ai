@@ -41,6 +41,7 @@ export function ModelDownloads({ onImported }: { onImported?: () => void }) {
   const [hfFiles, setHfFiles] = useState<HfFile[]>([]);
   const [hfLoading, setHfLoading] = useState(false);
   const [hfError, setHfError] = useState<string | null>(null);
+  const [hfLoaded, setHfLoaded] = useState(false);
 
   const store = useDownloadStore();
 
@@ -66,9 +67,11 @@ export function ModelDownloads({ onImported }: { onImported?: () => void }) {
     if (!repo.trim()) return;
     setHfLoading(true);
     setHfError(null);
+    setHfLoaded(false);
     setHfFiles([]);
     try {
       setHfFiles(await huggingfaceListFiles(repo.trim()));
+      setHfLoaded(true);
     } catch (e) {
       setHfError(String(e));
     } finally {
@@ -137,6 +140,11 @@ export function ModelDownloads({ onImported }: { onImported?: () => void }) {
             {searching && results.length === 0 && (
               <p className="py-6 text-center text-xs text-muted-foreground">Loading catalog…</p>
             )}
+            {!searching && results.length === 0 && !searchError && (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No models matched “{query}”. Try a different name or quantization.
+              </p>
+            )}
             {results.map((r, i) => (
               <ListingRow
                 key={`${r.repo}-${r.filename}-${i}`}
@@ -163,7 +171,7 @@ export function ModelDownloads({ onImported }: { onImported?: () => void }) {
             <h2 className="text-sm font-medium">Hugging Face repository</h2>
           </div>
           <p className="mb-2 text-xs text-muted-foreground">
-            Enter a GGUF repo (e.g. <span className="font-mono">unsloth/Qwen2.5-7B-Instruct-GGUF</span>) to list its
+            Enter a GGUF repo (e.g. <span className="font-mono">bartowski/Qwen2.5-7B-Instruct-GGUF</span>) to list its
             downloadable files.
           </p>
           <div className="flex gap-2">
@@ -181,6 +189,11 @@ export function ModelDownloads({ onImported }: { onImported?: () => void }) {
           {hfError && <p className="mt-2 text-xs text-destructive">{hfError}</p>}
 
           <div className="mt-3 space-y-1.5">
+            {hfLoaded && hfFiles.length === 0 && (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                This repo has no .gguf files. Try another repo.
+              </p>
+            )}
             {hfFiles.map((f) => (
               <ListingRow
                 key={f.filename}
