@@ -4,6 +4,7 @@ import {
   Bot,
   Building2,
   FolderKanban,
+  Globe,
   MessageSquare,
   MessageSquarePlus,
   Network,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { id: "projects", label: "Projects", icon: FolderKanban },
   { id: "mcp", label: "MCP Servers", icon: Network },
   { id: "models", label: "Models", icon: Bot },
+  { id: "providers", label: "Providers", icon: Globe },
   { id: "agents", label: "Agents", icon: Sparkles },
 ] as const;
 

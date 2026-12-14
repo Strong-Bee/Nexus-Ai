@@ -8,10 +8,11 @@ export type SidebarSection =
   | "projects"
   | "mcp"
   | "models"
+  | "providers"
   | "agents"
   | "settings";
 
-type View = "chat" | "office" | "settings" | "models" | "mcp" | "projects" | "agents";
+type View = "chat" | "office" | "settings" | "models" | "mcp" | "projects" | "providers" | "agents";
 
 interface AppState {
   view: View;

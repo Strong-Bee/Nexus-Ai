@@ -170,6 +170,52 @@ export interface ProviderTestResult {
 export const testProviderConnection = (baseUrl: string, apiKey?: string) =>
   cmd<ProviderTestResult>("test_provider_connection", { baseUrl, apiKey });
 
+export interface ProviderRow {
+  id: string;
+  name: string;
+  kind: string;
+  provider_type: string;
+  base_url: string | null;
+  api_key_ref: string | null;
+  enabled: number;
+  is_default: number;
+  config: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const createProvider = (payload: {
+  name: string;
+  kind: string;
+  providerType: string;
+  baseUrl?: string;
+  apiKey?: string;
+  isDefault?: boolean;
+}) => cmd<{ id: string }>("create_provider", { payload });
+
+export const listProviders = () => cmd<ProviderRow[]>("list_providers");
+export const getProvider = (id: string) => cmd<ProviderRow>("get_provider", { id });
+
+export const updateProvider = (payload: {
+  id: string;
+  name?: string;
+  kind?: string;
+  providerType?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  enabled?: boolean;
+}) => cmd<void>("update_provider", { payload });
+
+export const deleteProvider = (id: string) => cmd<void>("delete_provider", { id });
+export const setDefaultProvider = (id: string) => cmd<void>("set_default_provider", { id });
+export const toggleProvider = (id: string, enabled: boolean) =>
+  cmd<void>("toggle_provider", { id, enabled });
+export const hasProviderKey = (id: string) => cmd<boolean>("has_provider_key", { id });
+export const setProviderKey = (id: string, apiKey: string) =>
+  cmd<void>("set_provider_key", { id, apiKey });
+export const testSavedProvider = (id: string) =>
+  cmd<ProviderTestResult>("test_saved_provider", { id });
+
 // ---- Agents ---------------------------------------------------------------
 
 export interface Agent {
@@ -382,6 +428,7 @@ export const chatSend = (payload: {
   temperature?: number;
   topP?: number;
   systemPrompt?: string;
+  providerId?: string;
 }) =>
   cmd<{ started: boolean; conversationId: string; userMessage: string }>("chat_send", {
     payload,

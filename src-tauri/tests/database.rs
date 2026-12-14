@@ -151,8 +151,23 @@ async fn provider_and_model_crud() {
 
     repo::set_default_provider(&pool, "pr1").await.unwrap();
     let providers = repo::list_providers(&pool).await.unwrap();
-    assert_eq!(providers.len(), 1);
-    assert_eq!(providers[0].is_default, 1);
+    // Migration 0008 seeds default providers, so find ours instead of counting.
+    let ours = providers.iter().find(|p| p.id == "pr1").expect("pr1 present");
+    assert_eq!(ours.is_default, 1);
+    // Only one provider should be the default after set_default_provider.
+    assert_eq!(providers.iter().filter(|p| p.is_default == 1).count(), 1);
+
+    repo::update_provider(
+        &pool, "pr1", Some("Local llama.cpp (renamed)"), None, None,
+        Some("http://127.0.0.1:8080/v1"), None, Some(false),
+    )
+    .await
+    .unwrap();
+    let ours = repo::get_provider(&pool, "pr1").await.unwrap();
+    assert_eq!(ours.name, "Local llama.cpp (renamed)");
+    assert_eq!(ours.enabled, 0);
+    repo::set_provider_enabled(&pool, "pr1", true).await.unwrap();
+    assert_eq!(repo::get_provider(&pool, "pr1").await.unwrap().enabled, 1);
 
     repo::create_model(
         &pool, "mo1", Some("pr1"), "llama-3.2-1b", Some("Llama 3.2 1B"),

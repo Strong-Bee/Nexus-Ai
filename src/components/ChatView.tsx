@@ -9,6 +9,7 @@ import { Composer } from "./Composer";
 import { inferenceStatus } from "../lib/api";
 import { streamChat, type StreamHandle } from "../lib/stream";
 import { useAgentStore } from "../stores/agentStore";
+import { useProviderStore } from "../stores/providerStore";
 
 function makeMessage(
   partial: Partial<Message> & Pick<Message, "conversation_id" | "role" | "content">
@@ -138,7 +139,8 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     conversationId: string,
     content: string,
     history: { role: string; content: string }[],
-    systemPrompt?: string
+    systemPrompt?: string,
+    providerId?: string
   ) => {
     setIsGenerating(true);
     setGlobalGenerating(true);
@@ -149,6 +151,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         message: content,
         history,
         systemPrompt,
+        providerId,
       },
       {
         onToken: (text) => setStreamingContent(text),
@@ -202,7 +205,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     setMessages((prev) => [...prev, userMessage]);
     persistMessage(userMessage);
 
-    // Decide real vs. mock based on server availability.
+    // Decide real vs. mock based on provider/server availability.
     let live = false;
     try {
       const status = await inferenceStatus();
@@ -210,6 +213,12 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     } catch {
       live = false;
     }
+
+    const provider =
+      useProviderStore.getState().selectedProvider() ??
+      useProviderStore.getState().defaultProvider();
+    // Cloud providers always stream directly; local providers need a running server.
+    if (provider && provider.kind !== "local") live = true;
 
     if (live) {
       const history = messages
@@ -220,7 +229,8 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         conversationId,
         content,
         history,
-        selectedAgent?.system_prompt ?? undefined
+        selectedAgent?.system_prompt ?? undefined,
+        provider?.id
       );
     } else {
       startMockStream(conversationId, content);

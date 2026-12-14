@@ -432,6 +432,85 @@ pub async fn set_default_provider(pool: &SqlitePool, id: &str) -> AppResult<()> 
     Ok(())
 }
 
+pub async fn set_provider_enabled(pool: &SqlitePool, id: &str, enabled: bool) -> AppResult<()> {
+    let result = sqlx::query("UPDATE providers SET enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .bind(enabled as i64)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("provider {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
+/// Update a provider's editable fields (partial).
+#[allow(clippy::too_many_arguments)]
+pub async fn update_provider(
+    pool: &SqlitePool,
+    id: &str,
+    name: Option<&str>,
+    kind: Option<&str>,
+    provider_type: Option<&str>,
+    base_url: Option<&str>,
+    config: Option<&str>,
+    enabled: Option<bool>,
+) -> AppResult<()> {
+    let mut q = String::from("UPDATE providers SET updated_at = CURRENT_TIMESTAMP");
+    let mut pieces: Vec<&str> = Vec::new();
+    if name.is_some() {
+        pieces.push("name = ?");
+    }
+    if kind.is_some() {
+        pieces.push("kind = ?");
+    }
+    if provider_type.is_some() {
+        pieces.push("provider_type = ?");
+    }
+    if base_url.is_some() {
+        pieces.push("base_url = ?");
+    }
+    if config.is_some() {
+        pieces.push("config = ?");
+    }
+    if enabled.is_some() {
+        pieces.push("enabled = ?");
+    }
+    if pieces.is_empty() {
+        q.push_str(" WHERE id = ?");
+        sqlx::query(&q).bind(id).execute(pool).await?;
+        return Ok(());
+    }
+    q.push_str(", ");
+    q.push_str(&pieces.join(", "));
+    q.push_str(" WHERE id = ?");
+
+    let mut query = sqlx::query(&q);
+    if let Some(v) = name {
+        query = query.bind(v);
+    }
+    if let Some(v) = kind {
+        query = query.bind(v);
+    }
+    if let Some(v) = provider_type {
+        query = query.bind(v);
+    }
+    if let Some(v) = base_url {
+        query = query.bind(v);
+    }
+    if let Some(v) = config {
+        query = query.bind(v);
+    }
+    if let Some(v) = enabled {
+        query = query.bind(if v { 1i64 } else { 0i64 });
+    }
+    let result = query.bind(id).execute(pool).await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("provider {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Models
 // ---------------------------------------------------------------------------

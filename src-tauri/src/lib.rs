@@ -13,6 +13,7 @@ pub mod download;
 pub mod inference;
 pub mod models;
 pub mod providers;
+pub mod security;
 mod startup;
 
 use core::AppState;
@@ -86,6 +87,16 @@ pub fn run() {
             commands::settings::set_settings,
             commands::settings::delete_setting,
             commands::providers::test_provider_connection,
+            commands::providers::create_provider,
+            commands::providers::list_providers,
+            commands::providers::get_provider,
+            commands::providers::update_provider,
+            commands::providers::delete_provider,
+            commands::providers::set_default_provider,
+            commands::providers::toggle_provider,
+            commands::providers::has_provider_key,
+            commands::providers::set_provider_key,
+            commands::providers::test_saved_provider,
             commands::agents::create_agent,
             commands::agents::list_agents,
             commands::agents::get_agent,

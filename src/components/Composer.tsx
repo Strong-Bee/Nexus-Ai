@@ -1,11 +1,12 @@
 // Composer: multiline input with model/provider/agent selectors and send/stop.
 import { useState } from "react";
-import { ArrowUp, Bot, Paperclip, Sparkles } from "lucide-react";
+import { ArrowUp, Bot, Globe, Paperclip, Sparkles } from "lucide-react";
 import { AGENT_MODES } from "../types";
 import { cn } from "../lib/utils";
 import { AutoResizeTextarea } from "./ui/textarea";
 import { StopButton } from "./MessageBubble";
 import { useAgentStore } from "../stores/agentStore";
+import { useProviderStore } from "../stores/providerStore";
 
 interface ComposerProps {
   onSend: (content: string) => void;
@@ -21,6 +22,10 @@ export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerPro
   const selectedAgentId = useAgentStore((s) => s.selectedAgentId);
   const selectAgent = useAgentStore((s) => s.select);
   const enabledAgents = agents.filter((a) => a.enabled === 1);
+  const providers = useProviderStore((s) => s.providers);
+  const selectedProviderId = useProviderStore((s) => s.selectedProviderId);
+  const selectProvider = useProviderStore((s) => s.select);
+  const enabledProviders = providers.filter((p) => p.enabled === 1);
 
   const submit = () => {
     const text = value.trim();
@@ -67,6 +72,26 @@ export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerPro
               >
                 <Paperclip size={14} />
               </button>
+
+              {/* Provider selector */}
+              {enabledProviders.length > 0 && (
+                <div className="flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5">
+                  <Globe size={12} className="text-primary" />
+                  <select
+                    value={selectedProviderId ?? ""}
+                    onChange={(e) => selectProvider(e.target.value || null)}
+                    className="h-5 max-w-[150px] rounded border-0 bg-transparent text-[11px] text-muted-foreground outline-none cursor-pointer"
+                    title="Provider"
+                  >
+                    <option value="">Provider: Default</option>
+                    {enabledProviders.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Custom agent (role) selector */}
               {enabledAgents.length > 0 && (

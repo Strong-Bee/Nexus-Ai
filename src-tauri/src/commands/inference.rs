@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use tauri::State;
 
 use crate::core::{AppError, AppResult, AppState};
+use crate::database::repo;
 use crate::inference::client::ChatMessage;
 use crate::inference::InferenceConfig;
 
@@ -19,6 +20,8 @@ pub struct ChatSendPayload {
     pub top_p: Option<f64>,
     /// Optional system prompt from a selected custom agent (role/persona).
     pub system_prompt: Option<String>,
+    /// Optional provider to use (cloud/local). None = local llama.cpp settings.
+    pub provider_id: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -107,23 +110,58 @@ pub async fn chat_send(
     let conv_id = payload.conversation_id.clone();
     let conv_id_for_task = conv_id.clone();
 
-    // Resolve model + settings.
+    // Resolve model + provider/settings.
     let model_name = payload.model.clone().unwrap_or_default();
-    let host = state.get_setting("llama.server.host").await.unwrap_or_else(|| "127.0.0.1".into());
-    let port: u16 = state
-        .get_setting("llama.server.port")
-        .await
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8080);
-    let api_key = state.get_setting("llama.server.api_key").await;
 
-    let cfg = InferenceConfig {
-        base_url: format!("http://{host}:{port}/v1"),
-        model: if model_name.is_empty() { None } else { Some(model_name) },
-        api_key,
-        temperature: payload.temperature,
-        top_p: payload.top_p,
-        max_tokens: None,
+    let cfg = if let Some(provider_id) = payload.provider_id.as_ref() {
+        // Use the selected provider's base URL + stored key.
+        let provider = repo::get_provider(&state.db, provider_id).await?;
+        let base = provider
+            .base_url
+            .clone()
+            .ok_or_else(|| AppError::invalid("provider has no base URL configured"))?;
+        let api_key = crate::security::secrets::get_secret(&crate::security::secrets::provider_key(provider_id))?;
+        let model = if model_name.is_empty() {
+            // Fall back to provider config default model if present.
+            provider
+                .config
+                .as_deref()
+                .and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok())
+                .and_then(|v| v.get("model").and_then(|m| m.as_str()).map(String::from))
+        } else {
+            Some(model_name.clone())
+        };
+        InferenceConfig {
+            base_url: base.trim_end_matches('/').to_string(),
+            model,
+            api_key,
+            temperature: payload.temperature,
+            top_p: payload.top_p,
+            max_tokens: None,
+        }
+    } else {
+        let host = state
+            .get_setting("llama.server.host")
+            .await
+            .unwrap_or_else(|| "127.0.0.1".into());
+        let port: u16 = state
+            .get_setting("llama.server.port")
+            .await
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(8080);
+        let api_key = state.get_setting("llama.server.api_key").await;
+        InferenceConfig {
+            base_url: format!("http://{host}:{port}/v1"),
+            model: if model_name.is_empty() {
+                None
+            } else {
+                Some(model_name)
+            },
+            api_key,
+            temperature: payload.temperature,
+            top_p: payload.top_p,
+            max_tokens: None,
+        }
     };
 
     // Build history: system prompt (if any) + prior messages + the new user message.

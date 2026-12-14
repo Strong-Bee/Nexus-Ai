@@ -9,11 +9,13 @@ import { ModelLibrary } from "./features/models/ModelLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { AgentsPage } from "./features/agents/AgentsPage";
 import { VirtualOffice } from "./features/office/VirtualOffice";
+import { ProvidersPage } from "./features/providers/ProvidersPage";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
 import { useDownloadStore } from "./stores/downloadStore";
-import { listAgents } from "./lib/api";
+import { useProviderStore } from "./stores/providerStore";
+import { listAgents, listProviders } from "./lib/api";
 import { listen } from "@tauri-apps/api/event";
 import "./styles.css";
 
@@ -51,6 +53,11 @@ export default function App() {
       .then((agents) => useAgentStore.getState().setAgents(agents))
       .catch(() => {});
 
+    // Load providers for the composer selector.
+    listProviders()
+      .then((providers) => useProviderStore.getState().setProviders(providers))
+      .catch(() => {});
+
     // Model download progress events → global download store (persist across views).
     const unsubs: Array<() => void> = [];
     listen<{ id: string; filename: string; downloaded: number; total: number; percent: number; part: number; parts: number }>(
@@ -84,6 +91,7 @@ export default function App() {
           {view === "office" && <VirtualOffice />}
           {view === "settings" && <SettingsPage />}
           {view === "models" && <ModelLibrary />}
+          {view === "providers" && <ProvidersPage />}
           {view === "mcp" && (
             <PlaceholderView
               title="MCP Servers"
