@@ -1,26 +1,36 @@
 # Support NEXUS AI Desktop
 
 NEXUS AI Desktop is free and open source. If it helps you, you can support its
-development. Thank you! ❤️
+development with crypto. Thank you! ❤️
 
-## QRIS
+> Always check the chain/network before sending. For **USDT (TON)** include the
+> **Memo Tag**.
 
-Scan the QRIS code with any Indonesian bank or e-wallet app that supports QRIS.
+## Bitcoin (BTC)
 
-![QRIS](./qris.png)
+Address: `14KfyAJ9UpFD2UAqmM2tdKTdi47BYEDnxU`
 
-Nominal bebas — terima kasih atas dukungannya.
+![BTC](./qris-btc.png)
 
-## Crypto
+## Ethereum (ETH / ERC-20)
 
-| Chain | Symbol | Address |
-|-------|--------|---------|
-| Bitcoin | BTC | `14KfyAJ9UpFD2UAqmM2tdKTdi47BYEDnxU` |
-| USDT (TON) | TON | `UQDgRWCmEO9o-zWELhyvmtD_R_ywUd4DwFkcsWRaJju_nVZ` |
-| Solana | SOL | `H9jqqNCLR5cBJZGUEeMh1aAmVcW1yoQPhSbDz96r8A8e` |
+Address: `0x717f0AF6743984c7b858e06B7A818b26d3b2FC37`
 
-> Selalu periksa jaringan/chain sebelum mengirim. Untuk USDT pastikan memakai
-> jaringan **TON**.
+![ETH](./qris-eth.png)
+
+## USDT (TON)
+
+Address: `UQDgRWCmEO9o-zWELhyvmtD_R_ywUd4DwFkcsWRaJju_nVZ`
+
+Memo Tag: `B5901C73DF047B6CFD04`
+
+![USDT TON](./qris-usdt-ton.png)
+
+## Solana (SOL)
+
+Address: `H9jqqNCLR5cBJZGUEeMh1aAmVcW1yoQPhSbDz96r8A8e`
+
+![SOL](./qris-sol.png)
 
 ## Other ways to help
 
@@ -31,4 +41,4 @@ Nominal bebas — terima kasih atas dukungannya.
 
 ---
 
-Prefer a website? The project site has a support page with QRIS and crypto too.
+Prefer a website? The project site has a support page with the same crypto QR codes.
