@@ -1,12 +1,13 @@
 // Composer: multiline input with model/provider/agent selectors and send/stop.
 import { useState } from "react";
-import { ArrowUp, Bot, Globe, Paperclip, Sparkles } from "lucide-react";
+import { ArrowUp, Bot, Cpu, Globe, Paperclip, Sparkles } from "lucide-react";
 import { AGENT_MODES } from "../types";
 import { cn } from "../lib/utils";
 import { AutoResizeTextarea } from "./ui/textarea";
 import { StopButton } from "./MessageBubble";
 import { useAgentStore } from "../stores/agentStore";
 import { useProviderStore } from "../stores/providerStore";
+import { useModelStore } from "../stores/modelStore";
 
 interface ComposerProps {
   onSend: (content: string) => void;
@@ -26,6 +27,9 @@ export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerPro
   const selectedProviderId = useProviderStore((s) => s.selectedProviderId);
   const selectProvider = useProviderStore((s) => s.select);
   const enabledProviders = providers.filter((p) => p.enabled === 1);
+  const importedModels = useModelStore((s) => s.imported);
+  const chatModelId = useModelStore((s) => s.chatModelId);
+  const setChatModel = useModelStore((s) => s.setChatModel);
 
   const submit = () => {
     const text = value.trim();
@@ -87,6 +91,27 @@ export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerPro
                     {enabledProviders.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Model selector (downloaded/imported models) */}
+              {importedModels.length > 0 && (
+                <div className="flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5">
+                  <Cpu size={12} className="text-primary" />
+                  <select
+                    value={chatModelId ?? ""}
+                    onChange={(e) => setChatModel(e.target.value || null)}
+                    className="h-5 max-w-[170px] rounded border-0 bg-transparent text-[11px] text-muted-foreground outline-none cursor-pointer"
+                    title="AI model"
+                  >
+                    <option value="">Model: Auto</option>
+                    {importedModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.displayName || m.name}
+                        {m.quantization ? ` · ${m.quantization}` : ""}
                       </option>
                     ))}
                   </select>

@@ -18,7 +18,8 @@ import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
 import { useDownloadStore } from "./stores/downloadStore";
 import { useProviderStore } from "./stores/providerStore";
-import { listAgents, listProviders } from "./lib/api";
+import { useModelStore } from "./stores/modelStore";
+import { listAgents, listProviders, listModels } from "./lib/api";
 import { listen } from "@tauri-apps/api/event";
 import "./styles.css";
 
@@ -59,6 +60,11 @@ export default function App() {
     // Load providers for the composer selector.
     listProviders()
       .then((providers) => useProviderStore.getState().setProviders(providers))
+      .catch(() => {});
+
+    // Load imported (downloaded) models for the chat model selector.
+    listModels()
+      .then((models) => useModelStore.getState().setImported(models))
       .catch(() => {});
 
     // Model download progress events → global download store (persist across views).

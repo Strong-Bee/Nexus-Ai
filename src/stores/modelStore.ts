@@ -14,6 +14,8 @@ interface ModelStore {
   loadStates: Record<string, LoadState>;
   activeModelPath: string | null;
   serverStatus: unknown;
+  /** model selected in the chat composer (downloaded/imported model id) */
+  chatModelId: string | null;
 
   setScanned: (items: import("../lib/api").GgufEntry[]) => void;
   setImported: (items: ImportedModel[]) => void;
@@ -23,9 +25,11 @@ interface ModelStore {
   setLoadState: (id: string, s: LoadState) => void;
   setActiveModelPath: (path: string | null) => void;
   setServerStatus: (status: unknown) => void;
+  setChatModel: (id: string | null) => void;
+  chatModel: () => ImportedModel | null;
 }
 
-export const useModelStore = create<ModelStore>((set) => ({
+export const useModelStore = create<ModelStore>((set, get) => ({
   scanned: [],
   imported: [],
   loading: false,
@@ -34,6 +38,7 @@ export const useModelStore = create<ModelStore>((set) => ({
   loadStates: {},
   activeModelPath: null,
   serverStatus: null,
+  chatModelId: null,
 
   setScanned: (items) => set({ scanned: items }),
   setImported: (items) => set({ imported: items }),
@@ -44,4 +49,10 @@ export const useModelStore = create<ModelStore>((set) => ({
     set((state) => ({ loadStates: { ...state.loadStates, [id]: s } })),
   setActiveModelPath: (path) => set({ activeModelPath: path }),
   setServerStatus: (status) => set({ serverStatus: status }),
+  setChatModel: (id) => set({ chatModelId: id }),
+  chatModel: () => {
+    const { imported, chatModelId } = get();
+    if (!chatModelId) return null;
+    return imported.find((m) => m.id === chatModelId) ?? null;
+  },
 }));

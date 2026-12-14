@@ -6,11 +6,12 @@ import type { Message } from "../types";
 import { useAppStore } from "../stores/appStore";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
-import { inferenceStatus, runAgent } from "../lib/api";
+import { inferenceStatus, runAgent, loadModel } from "../lib/api";
 import { streamChat, type StreamHandle } from "../lib/stream";
 import { listen } from "@tauri-apps/api/event";
 import { useAgentStore } from "../stores/agentStore";
 import { useProviderStore } from "../stores/providerStore";
+import { useModelStore } from "../stores/modelStore";
 
 function makeMessage(
   partial: Partial<Message> & Pick<Message, "conversation_id" | "role" | "content">
@@ -141,7 +142,8 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     content: string,
     history: { role: string; content: string }[],
     systemPrompt?: string,
-    providerId?: string
+    providerId?: string,
+    model?: string
   ) => {
     setIsGenerating(true);
     setGlobalGenerating(true);
@@ -153,6 +155,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         history,
         systemPrompt,
         providerId,
+        model,
       },
       {
         onToken: (text) => setStreamingContent(text),
@@ -199,7 +202,8 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     conversationId: string,
     content: string,
     agentId: string,
-    providerId?: string
+    providerId?: string,
+    model?: string
   ) => {
     setIsGenerating(true);
     setGlobalGenerating(true);
@@ -248,7 +252,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     cleanup.push(unErr);
 
     try {
-      await runAgent({ conversationId, message: content, agentId, providerId });
+      await runAgent({ conversationId, message: content, agentId, providerId, model });
     } catch (e) {
       setStreamingContent(`⚠️ ${String(e)}`);
       setIsGenerating(false);
@@ -281,13 +285,31 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     const provider =
       useProviderStore.getState().selectedProvider() ??
       useProviderStore.getState().defaultProvider();
+    const selectedModel = useModelStore.getState().chatModel();
+
     // Cloud providers always stream directly; local providers need a running server.
     if (provider && provider.kind !== "local") live = true;
+
+    // If a downloaded model is selected and no local server is running, load it.
+    if (selectedModel && !live) {
+      try {
+        await loadModel({ modelId: selectedModel.id });
+        live = true;
+      } catch (e) {
+        console.warn("[nexus-ai] auto-load selected model failed:", e);
+      }
+    }
 
     const selectedAgent = useAgentStore.getState().selectedAgent();
     // Autonomous / MCP agents use the execution engine (tool-calling loop).
     if (selectedAgent && (selectedAgent.mode === "autonomous" || selectedAgent.mode === "mcp")) {
-      await startAgentRun(conversationId, content, selectedAgent.id, provider?.id);
+      await startAgentRun(
+        conversationId,
+        content,
+        selectedAgent.id,
+        provider?.id,
+        selectedModel?.name
+      );
       return;
     }
 
@@ -300,7 +322,8 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         content,
         history,
         selectedAgent?.system_prompt ?? undefined,
-        provider?.id
+        provider?.id,
+        selectedModel?.name
       );
     } else {
       startMockStream(conversationId, content);
