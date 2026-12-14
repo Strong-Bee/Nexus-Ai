@@ -93,11 +93,16 @@ export function Sidebar() {
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-sidebar">
       {/* Header / brand */}
       <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <Sparkles size={18} />
-        </div>
+        <img
+          src="/nexus-ai-mark.svg"
+          alt="NEXUS AI"
+          className="h-9 w-9 shrink-0 select-none drop-shadow-[0_0_8px_rgba(60,140,255,0.35)]"
+          draggable={false}
+        />
         <div className="flex flex-col">
-          <span className="text-sm font-semibold tracking-tight">NEXUS AI</span>
+          <span className="text-sm font-semibold tracking-tight">
+            NEXUS <span className="bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500 bg-clip-text text-transparent">AI</span>
+          </span>
           <span className="text-[10px] text-muted-foreground">Local-first assistant</span>
         </div>
       </div>

@@ -7,7 +7,9 @@
 pub mod app;
 pub mod conversation_inputs;
 pub mod conversations;
+pub mod inference;
 pub mod messages;
+pub mod models;
 pub mod projects;
 pub mod settings;
 

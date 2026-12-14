@@ -8,6 +8,7 @@ use tokio::sync::RwLock;
 
 use crate::core::AppResult;
 use crate::database;
+use crate::inference::{InferenceManager, LlamaServer};
 
 /// All app data / runtime state.
 #[derive(Clone)]
@@ -16,6 +17,10 @@ pub struct AppState {
     /// On-disk app data directory (e.g. `%APPDATA%/nexus-ai`).
     pub data_dir: PathBuf,
     pub session: Arc<SessionState>,
+    /// Managed llama-server process.
+    pub llama: Arc<LlamaServer>,
+    /// Streaming inference runner.
+    pub inference: Arc<InferenceManager>,
 }
 
 /// Non-database runtime state (server lifecycle, model loading, etc.).
@@ -60,6 +65,8 @@ impl AppState {
                 settings: Arc::new(RwLock::new(settings)),
                 ..Default::default()
             }),
+            llama: Arc::new(LlamaServer::new()),
+            inference: Arc::new(InferenceManager::new()),
         })
     }
 

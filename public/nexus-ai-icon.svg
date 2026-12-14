@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 65 820 820" width="1024" height="1024" fill="none">
+  <title>NEXUS AI App Icon</title>
+  <defs>
+    <linearGradient id="nGrad" x1="286" y1="310" x2="702" y2="665" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#21E6F3"/>
+      <stop offset=".38" stop-color="#168BFF"/>
+      <stop offset=".72" stop-color="#5548F5"/>
+      <stop offset="1" stop-color="#D83CF2"/>
+    </linearGradient>
+    <linearGradient id="orbitGrad" x1="170" y1="590" x2="865" y2="460" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16E7E8"/>
+      <stop offset=".48" stop-color="#54B8FF"/>
+      <stop offset=".78" stop-color="#B65BFA"/>
+      <stop offset="1" stop-color="#F044D9"/>
+    </linearGradient>
+    <filter id="softGlow" x="100" y="240" width="830" height="500" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.08 0 0 0 0 0.55 0 0 0 0 1 0 0 0 .42 0"/>
+    </filter>
+  </defs>
+
+  <!-- Subtle ambient glow -->
+  <path d="M294 650 350 330 463 330 626 514 668 330 780 330 724 650 611 650 448 466 406 650Z" fill="#238BFF" opacity=".22" filter="url(#softGlow)"/>
+
+  <!-- Geometric ribbon N -->
+  <path d="M270 650 326 350Q331 320 361 320H457Q477 320 493 338L638 510 668 350Q674 320 704 320H785Q814 320 808 350L752 650Q746 680 716 680H630Q610 680 594 662L450 490 420 650Q414 680 384 680H293Q264 680 270 650Z" fill="url(#nGrad)"/>
+  <path d="M326 350Q331 320 361 320H457Q477 320 493 338L638 510 594 662Q590 675 580 675L420 490 384 680H293Q264 680 270 650Z" fill="url(#nGrad)" opacity=".42"/>
+
+  <!-- Orbital sweep in front of the N -->
+  <path d="M174 585C291 652 503 622 681 554C783 515 851 465 858 421C866 370 806 355 747 371C710 381 680 398 650 421C730 380 815 388 825 429C837 477 747 528 638 565C445 630 247 652 174 585Z" fill="url(#orbitGrad)"/>
+  <path d="M174 585C291 652 503 622 681 554C783 515 851 465 858 421" stroke="#B8F8FF" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+
+  <!-- Four-point star -->
+  <path d="M839 270C846 322 856 333 909 341C856 349 846 360 839 413C832 360 822 349 769 341C822 333 832 322 839 270Z" fill="#F5FBFF"/>
+  <circle cx="839" cy="341" r="5" fill="#FFFFFF"/>
+</svg>

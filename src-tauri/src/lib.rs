@@ -9,6 +9,8 @@ use std::path::PathBuf;
 mod commands;
 pub mod core;
 pub mod database;
+pub mod inference;
+pub mod models;
 
 use core::AppState;
 
@@ -74,6 +76,19 @@ pub fn run() {
             commands::settings::set_setting,
             commands::settings::set_settings,
             commands::settings::delete_setting,
+            commands::models::scan_model_directories,
+            commands::models::inspect_gguf_file,
+            commands::models::import_model,
+            commands::models::list_models,
+            commands::models::delete_model,
+            commands::models::load_model,
+            commands::models::unload_model,
+            commands::models::model_status,
+            commands::inference::inference_server_start,
+            commands::inference::inference_server_stop,
+            commands::inference::inference_status,
+            commands::inference::chat_send,
+            commands::inference::chat_stop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NEXUS AI Desktop");

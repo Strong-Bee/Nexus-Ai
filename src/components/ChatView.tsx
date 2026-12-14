@@ -1,11 +1,13 @@
-// Main chat area: message list + composer.
+// Main chat area: message list + composer, with real inference streaming.
 import { useEffect, useRef, useState } from "react";
-import { Bot, Sparkles } from "lucide-react";
+import { Bot } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Message } from "../types";
 import { useAppStore } from "../stores/appStore";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
+import { inferenceStatus } from "../lib/api";
+import { streamChat, type StreamHandle } from "../lib/stream";
 
 function makeMessage(
   partial: Partial<Message> & Pick<Message, "conversation_id" | "role" | "content">
@@ -25,12 +27,24 @@ function makeMessage(
   };
 }
 
+/** True when the managed llama-server is running (status object with `running`). */
+function serverRunning(status: unknown): boolean {
+  if (!status || typeof status !== "object") return false;
+  if ("running" in status) return Boolean((status as { running: boolean }).running);
+  if ("status" in status) {
+    const s = (status as { status: unknown }).status;
+    return s === "running" || s === "Running";
+  }
+  return false;
+}
+
 export function ChatView() {
   const { currentConversationId, setCurrentConversation } = useAppStore();
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingContent, setStreamingContent] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<StreamHandle | null>(null);
 
   // Load messages when conversation changes.
   useEffect(() => {
@@ -54,7 +68,6 @@ export function ChatView() {
     setStreamingContent("");
   }, [currentConversationId]);
 
-  /** Persist a message row via the backend (best-effort). */
   const persistMessage = (m: Message) => {
     invoke("create_message", {
       payload: {
@@ -83,22 +96,18 @@ export function ChatView() {
     }
   };
 
-  /** Simulated streaming reply. Phase 2 replaces this with real inference. */
+  /** Fallback streaming used when no inference server is running. */
   const startMockStream = (conversationId: string, content: string) => {
-    const reply = (userText: string) =>
-      `Hello from **NEXUS AI Desktop** (SQLite persistence working).
+    const full = `Hello from **NEXUS AI Desktop** (SQLite persistence working).
 
 You said:
 
-> ${userText}
+> ${content}
 
-This placeholder reply will be replaced in **Phase 2** with real streaming inference via llama.cpp or a configured cloud provider.`;
-
-    const full = reply(content);
+No local inference server is running yet. Go to **Models** to import a GGUF model and start the server, then this reply will come from real streaming inference.`;
     let i = 0;
     setIsGenerating(true);
     setStreamingContent("");
-
     const timer = setInterval(() => {
       i += 1;
       if (i >= full.length) {
@@ -107,8 +116,8 @@ This placeholder reply will be replaced in **Phase 2** with real streaming infer
           conversation_id: conversationId,
           role: "assistant",
           content: full,
-          model: "local",
-          provider: "local",
+          model: "mock",
+          provider: "mock",
         });
         setMessages((prev) => [...prev, assistant]);
         setStreamingContent("");
@@ -118,6 +127,59 @@ This placeholder reply will be replaced in **Phase 2** with real streaming infer
       }
       setStreamingContent(full.slice(0, i));
     }, 10);
+  };
+
+  /** Real streaming against the local inference server. */
+  const startRealStream = async (
+    conversationId: string,
+    content: string,
+    history: { role: string; content: string }[]
+  ) => {
+    setIsGenerating(true);
+    setStreamingContent("");
+    const handle = await streamChat(
+      {
+        conversationId,
+        message: content,
+        history,
+      },
+      {
+        onToken: (text) => setStreamingContent(text),
+        onError: (err) => {
+          console.error("[nexus-ai] stream error:", err);
+          setStreamingContent((prev) =>
+            prev || `⚠️ Inference error: ${err}`
+          );
+        },
+        onDone: (info) => {
+          const finalText = info.error
+            ? `⚠️ Inference error: ${info.error}`
+            : undefined;
+          // The backend persists the assistant message; append it locally.
+          const assistant = makeMessage({
+            conversation_id: conversationId,
+            role: "assistant",
+            content: finalText ?? "",
+            model: "local",
+            provider: "local",
+            error: info.error ?? null,
+          });
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            // Avoid duplicating if we already appended a streaming placeholder.
+            if (last && last.role === "assistant" && last.id === "__streaming__") {
+              return prev;
+            }
+            return info.error ? [...prev, assistant] : prev;
+          });
+          setStreamingContent("");
+          setIsGenerating(false);
+          handleRef.current = null;
+        },
+      }
+    );
+    handleRef.current = handle;
+    await handle.done;
   };
 
   const sendMessage = async (content: string) => {
@@ -132,10 +194,28 @@ This placeholder reply will be replaced in **Phase 2** with real streaming infer
     setMessages((prev) => [...prev, userMessage]);
     persistMessage(userMessage);
 
-    startMockStream(conversationId, content);
+    // Decide real vs. mock based on server availability.
+    let live = false;
+    try {
+      const status = await inferenceStatus();
+      live = serverRunning(status.server);
+    } catch {
+      live = false;
+    }
+
+    if (live) {
+      const history = messages
+        .filter((m) => m.role === "user" || m.role === "assistant")
+        .map((m) => ({ role: m.role, content: m.content }));
+      await startRealStream(conversationId, content, history);
+    } else {
+      startMockStream(conversationId, content);
+    }
   };
 
   const stopGeneration = () => {
+    handleRef.current?.cancel();
+    handleRef.current = null;
     setIsGenerating(false);
     setStreamingContent("");
   };
@@ -182,12 +262,15 @@ function EmptyState({ onCreate }: { onCreate: (content: string) => void }) {
     <main className="flex h-full flex-1 flex-col items-center justify-center overflow-hidden px-6">
       <div className="w-full max-w-2xl">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-            <Sparkles size={24} />
-          </div>
+          <img
+            src="/nexus-ai-logo.svg"
+            alt="NEXUS AI Desktop"
+            className="h-20 w-20 select-none drop-shadow-[0_0_16px_rgba(60,140,255,0.35)]"
+            draggable={false}
+          />
           <h1 className="text-2xl font-semibold tracking-tight">NEXUS AI Desktop</h1>
           <p className="text-sm text-muted-foreground">
-            Local-first AI assistant. Persist conversations, connect MCP servers, run local models.
+            Local-first AI assistant. Import a GGUF model, start the server, and chat.
           </p>
         </div>
 

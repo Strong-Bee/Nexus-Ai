@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Sidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
 import { PlaceholderView } from "./components/PlaceholderView";
+import { ModelLibrary } from "./features/models/ModelLibrary";
 import { useAppStore } from "./stores/appStore";
 import "./styles.css";
 
@@ -50,12 +51,7 @@ export default function App() {
               description="General, appearance, providers, models, MCP, agents, hardware, security — coming in later phases."
             />
           )}
-          {view === "models" && (
-            <PlaceholderView
-              title="Model Library"
-              description="Import and manage GGUF models, configure context and hardware (Phase 2)."
-            />
-          )}
+          {view === "models" && <ModelLibrary />}
           {view === "mcp" && (
             <PlaceholderView
               title="MCP Servers"

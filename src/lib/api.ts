@@ -155,3 +155,112 @@ export const setSettings = (settings: SettingsMap) =>
   cmd<SettingsMap>("set_settings", { settings });
 
 export const deleteSetting = (key: string) => cmd<void>("delete_setting", { key });
+
+// ---- Models ---------------------------------------------------------------
+
+export interface GgufEntry {
+  path: string;
+  fileName: string;
+  sizeBytes: number;
+  name: string | null;
+  architecture: string | null;
+  quantization: string | null;
+  contextLength: number | null;
+  params: string | null;
+}
+
+export interface GgufScanResult {
+  models: GgufEntry[];
+  errors: string[];
+}
+
+export interface ImportedModel {
+  id: string;
+  name: string;
+  displayName: string;
+  path: string;
+  sizeBytes: number;
+  quantization?: string | null;
+  contextSize?: number | null;
+  architecture?: string | null;
+  params?: string | null;
+}
+
+export const scanModelDirectories = (directories: string[]) =>
+  cmd<GgufScanResult>("scan_model_directories", { directories });
+
+export const inspectGgufFile = (path: string) =>
+  cmd<GgufEntry>("inspect_gguf_file", { path });
+
+export const importModel = (opts: { path: string; displayName?: string }) =>
+  cmd<ImportedModel>("import_model", {
+    path: opts.path,
+    displayName: opts.displayName,
+  });
+
+export const listModels = () =>
+  cmd<ImportedModel[]>("list_models");
+
+export const deleteModel = (id: string) => cmd<void>("delete_model", { id });
+
+export const loadModel = (opts: {
+  modelId: string;
+  ctxSize?: number;
+  gpuLayers?: number;
+  cpuThreads?: number;
+}) =>
+  cmd<{ loaded: boolean; modelId: string; path: string; server: { host: string; port: number } }>(
+    "load_model",
+    {
+      modelId: opts.modelId,
+      ctxSize: opts.ctxSize,
+      gpuLayers: opts.gpuLayers,
+      cpuThreads: opts.cpuThreads,
+    }
+  );
+
+export const unloadModel = () => cmd<void>("unload_model");
+
+export const modelStatus = () => cmd<{ server: unknown; generation: unknown }>("model_status");
+
+// ---- Inference ------------------------------------------------------------
+
+export interface ServerStatusInfo {
+  status: "stopped" | "starting" | "running" | { error: string };
+  port?: number;
+  pid?: number;
+}
+
+export const inferenceServerStart = (opts?: { modelPath?: string; port?: number }) =>
+  cmd<{ started: boolean; port: number }>("inference_server_start", {
+    modelPath: opts?.modelPath,
+    port: opts?.port,
+  });
+
+export const inferenceServerStop = () => cmd<void>("inference_server_stop");
+
+export const inferenceStatus = () =>
+  cmd<{ server: ServerStatusInfo; generation: GenerationSnapshot }>("inference_status");
+
+export interface GenerationSnapshot {
+  running: boolean;
+  tokens: number;
+  lastTokenAt: number;
+  startedAt: number;
+  finished: boolean;
+  error?: string | null;
+}
+
+export const chatSend = (payload: {
+  conversationId: string;
+  message: string;
+  history?: { role: string; content: string }[];
+  model?: string;
+  temperature?: number;
+  topP?: number;
+}) =>
+  cmd<{ started: boolean; conversationId: string; userMessage: string }>("chat_send", {
+    payload,
+  });
+
+export const chatStop = () => cmd<void>("chat_stop");

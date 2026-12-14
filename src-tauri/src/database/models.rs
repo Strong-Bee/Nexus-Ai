@@ -78,6 +78,7 @@ pub struct Provider {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
 pub struct Model {
     pub id: String,
     pub provider_id: Option<String>,
