@@ -302,6 +302,50 @@ export const modelStatus = () => cmd<{ server: unknown; generation: unknown }>("
 
 export const defaultModelsDirectory = () => cmd<string>("default_models_directory");
 
+// ---- Model downloads (Hugging Face + Local AI Zone) -----------------------
+
+export interface DownloadListing {
+  source: "huggingface" | "localaizone";
+  name: string;
+  repo: string | null;
+  filename: string;
+  quant: string | null;
+  sizeBytes: number | null;
+  ramGb: number | null;
+  gpuRequired: boolean | null;
+  downloads: number | null;
+  downloadUrl: string;
+  shards: number;
+}
+
+export interface HfFile {
+  filename: string;
+  sizeBytes: number | null;
+  downloadUrl: string;
+}
+
+export const localAiZoneSearch = (query: string, limit?: number) =>
+  cmd<DownloadListing[]>("local_ai_zone_search", { query, limit });
+
+export const huggingfaceListFiles = (repo: string) =>
+  cmd<HfFile[]>("huggingface_list_files", { repo });
+
+export const startModelDownload = (opts: {
+  url: string;
+  filename: string;
+  parts?: number;
+  overwrite?: boolean;
+}) =>
+  cmd<{ id: string; directory: string }>("start_model_download", {
+    url: opts.url,
+    filename: opts.filename,
+    parts: opts.parts,
+    overwrite: opts.overwrite,
+  });
+
+export const cancelModelDownload = (id: string) =>
+  cmd<void>("cancel_model_download", { id });
+
 // ---- Inference ------------------------------------------------------------
 
 export interface ServerStatusInfo {

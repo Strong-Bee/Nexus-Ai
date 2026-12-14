@@ -9,6 +9,8 @@ A production-ready, local-first desktop AI assistant platform — inspired by Cl
 ## Features
 
 - **Local LLM engine** — GGUF import/management, llama.cpp integration, streaming inference (Phase 2)
+- **Model downloads** — browse & download GGUF models from **Local AI Zone** and **Hugging Face**, with progress, cancel, sharded files, and one-click import
+- **Auto-start engine** — on launch, auto-detect a model (setting / default / models folder) and start the local server automatically when enabled
 - **MCP integration** — STDIO and Streamable HTTP transports, tool discovery and execution (Phase 4)
 - **Multi-provider support** — llama.cpp, LM Studio, Ollama, OpenAI-compatible, Anthropic, Gemini, OpenRouter
 - **Agent system** — 6 agent modes; **custom agent builder** for user-defined roles/personas (like custom bots), selectable in chat (full execution engine in Phase 5)

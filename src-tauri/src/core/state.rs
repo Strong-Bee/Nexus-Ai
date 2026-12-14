@@ -8,6 +8,7 @@ use tokio::sync::RwLock;
 
 use crate::core::AppResult;
 use crate::database;
+use crate::download::DownloadManager;
 use crate::inference::{InferenceManager, LlamaServer};
 
 /// All app data / runtime state.
@@ -21,6 +22,8 @@ pub struct AppState {
     pub llama: Arc<LlamaServer>,
     /// Streaming inference runner.
     pub inference: Arc<InferenceManager>,
+    /// Active model downloads (for cancellation).
+    pub downloads: Arc<DownloadManager>,
 }
 
 /// Non-database runtime state (server lifecycle, model loading, etc.).
@@ -67,6 +70,7 @@ impl AppState {
             }),
             llama: Arc::new(LlamaServer::new()),
             inference: Arc::new(InferenceManager::new()),
+            downloads: Arc::new(DownloadManager::new()),
         })
     }
 

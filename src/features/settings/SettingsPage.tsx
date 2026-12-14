@@ -271,6 +271,12 @@ function ModelsSection() {
           description="Absolute path to llama-server (.exe). Leave empty to auto-detect on PATH."
           placeholder="C:\\llama.cpp\\llama-server.exe"
         />
+        <TextSetting
+          settingKey="llama.model.default"
+          label="Default model (auto-start)"
+          description="Absolute path to the GGUF loaded automatically at launch. Leave empty to auto-detect from the models directory."
+          placeholder="C:\\Users\\You\\models\\model.gguf"
+        />
       </SectionCard>
 
       <SectionCard title="Generation defaults" description="Default sampling parameters">

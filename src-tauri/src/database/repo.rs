@@ -511,6 +511,19 @@ pub async fn delete_model(pool: &SqlitePool, id: &str) -> AppResult<()> {
     Ok(())
 }
 
+/// Mark one model as the default (used for auto-start).
+pub async fn set_default_model(pool: &SqlitePool, id: &str) -> AppResult<()> {
+    sqlx::query("UPDATE models SET is_default = 0").execute(pool).await?;
+    let result = sqlx::query("UPDATE models SET is_default = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("model {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // MCP servers
 // ---------------------------------------------------------------------------

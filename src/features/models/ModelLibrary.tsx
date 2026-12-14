@@ -30,6 +30,7 @@ import { pickDirectory } from "../../lib/dialog";
 import { Button } from "../../components/ui/button";
 import { useModelStore } from "../../stores/modelStore";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { ModelDownloads } from "./ModelDownloads";
 
 export function ModelLibrary() {
   const {
@@ -52,6 +53,7 @@ export function ModelLibrary() {
 
   const [directories, setDirectories] = useState<string>("");
   const [dirLoaded, setDirLoaded] = useState(false);
+  const [tab, setTab] = useState<"library" | "download">("library");
 
   // Load imported models + server status + configured models directory on mount.
   useEffect(() => {
@@ -148,6 +150,9 @@ export function ModelLibrary() {
       await loadModel({ modelId });
       setActiveModelPath(path);
       setLoadState(modelId, "loaded");
+      // Remember this model for auto-start on next launch.
+      useSettingsStore.getState().set("llama.model.default", path);
+      useSettingsStore.getState().save().catch(() => {});
       await refreshStatus();
     } catch (e) {
       setLoadState(modelId, "error");
@@ -204,8 +209,37 @@ export function ModelLibrary() {
         </div>
       </header>
 
+      {/* Library / Download tabs */}
+      <div className="flex gap-1 border-b border-border px-6 py-2">
+        <button
+          onClick={() => setTab("library")}
+          className={cn(
+            "rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+            tab === "library"
+              ? "bg-primary/15 text-primary"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          Library
+        </button>
+        <button
+          onClick={() => setTab("download")}
+          className={cn(
+            "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+            tab === "download"
+              ? "bg-primary/15 text-primary"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Download size={13} /> Download models
+        </button>
+      </div>
+
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl space-y-6 px-6 py-5">
+          {tab === "download" && <ModelDownloads onImported={refreshImported} />}
+          {tab === "library" && (
+            <>
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" />
@@ -286,6 +320,8 @@ export function ModelLibrary() {
               </div>
             )}
           </section>
+            </>
+          )}
         </div>
       </div>
     </main>

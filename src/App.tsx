@@ -12,7 +12,9 @@ import { VirtualOffice } from "./features/office/VirtualOffice";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
+import { useDownloadStore } from "./stores/downloadStore";
 import { listAgents } from "./lib/api";
+import { listen } from "@tauri-apps/api/event";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -48,6 +50,22 @@ export default function App() {
     listAgents()
       .then((agents) => useAgentStore.getState().setAgents(agents))
       .catch(() => {});
+
+    // Model download progress events → global download store (persist across views).
+    const unsubs: Array<() => void> = [];
+    listen<{ id: string; filename: string; downloaded: number; total: number; percent: number; part: number; parts: number }>(
+      "download://progress",
+      (e) => useDownloadStore.getState().applyProgress(e.payload)
+    ).then((u) => unsubs.push(u)).catch(() => {});
+    listen<{ id: string; filename: string; path: string; sizeBytes: number }>(
+      "download://done",
+      (e) => useDownloadStore.getState().applyDone(e.payload)
+    ).then((u) => unsubs.push(u)).catch(() => {});
+    listen<{ id: string; error: string }>("download://error", (e) =>
+      useDownloadStore.getState().applyError(e.payload)
+    ).then((u) => unsubs.push(u)).catch(() => {});
+
+    return () => unsubs.forEach((u) => u());
   }, []);
 
   return (

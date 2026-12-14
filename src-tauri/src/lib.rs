@@ -9,9 +9,11 @@ use std::path::PathBuf;
 mod commands;
 pub mod core;
 pub mod database;
+pub mod download;
 pub mod inference;
 pub mod models;
 pub mod providers;
+mod startup;
 
 use core::AppState;
 
@@ -49,8 +51,13 @@ pub fn run() {
         .setup(move |app| {
             let data_dir = resolve_data_dir(&app.handle())?;
             let state = tauri::async_runtime::block_on(AppState::init(data_dir))?;
+            let startup_state = state.clone();
             app.manage(state);
             tracing::info!(target: "nexus_ai", "NEXUS AI Desktop backend initialized");
+            // Auto-detect a model and start the local server (if enabled).
+            tauri::async_runtime::spawn(async move {
+                startup::auto_start_engine(startup_state).await;
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -86,6 +93,10 @@ pub fn run() {
             commands::agents::toggle_agent,
             commands::agents::delete_agent,
             commands::agents::set_agent_avatar,
+            commands::download::local_ai_zone_search,
+            commands::download::huggingface_list_files,
+            commands::download::start_model_download,
+            commands::download::cancel_model_download,
             commands::models::scan_model_directories,
             commands::models::inspect_gguf_file,
             commands::models::import_model,
