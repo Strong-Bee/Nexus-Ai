@@ -6,6 +6,7 @@ export type SidebarSection =
   | "chat"
   | "office"
   | "projects"
+  | "files"
   | "mcp"
   | "models"
   | "providers"
@@ -20,6 +21,7 @@ type View =
   | "models"
   | "mcp"
   | "projects"
+  | "files"
   | "providers"
   | "agents"
   | "monitor";

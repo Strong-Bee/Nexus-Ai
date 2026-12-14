@@ -9,6 +9,7 @@ pub mod app;
 pub mod conversation_inputs;
 pub mod conversations;
 pub mod download;
+pub mod files;
 pub mod inference;
 pub mod mcp;
 pub mod messages;

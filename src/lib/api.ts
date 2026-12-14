@@ -318,6 +318,23 @@ export const runAgent = (payload: {
   autoApprove?: boolean;
 }) => cmd<{ started: boolean; conversationId: string }>("run_agent", { payload });
 
+// ---- File assistant -------------------------------------------------------
+
+export interface FileContent {
+  path: string;
+  content: string;
+  sizeBytes: number;
+  truncated: boolean;
+}
+
+export const fsAllowedRoots = () => cmd<string[]>("fs_allowed_roots");
+export const fsRead = (path: string, maxBytes?: number) =>
+  cmd<FileContent>("fs_read", { path, maxBytes });
+export const fsWrite = (path: string, content: string) =>
+  cmd<{ path: string; sizeBytes: number }>("fs_write", { path, content });
+export const fsList = (dir: string) =>
+  cmd<{ name: string; path: string; isDir: boolean; sizeBytes: number }[]>("fs_list", { dir });
+
 // ---- Agents ---------------------------------------------------------------
 
 export interface Agent {

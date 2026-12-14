@@ -91,7 +91,7 @@ See `PROMPT.md` §17 for the phased development plan:
 3. ✅ **Phase 3** — Provider abstraction (local + cloud), OS-keychain API keys, provider-aware chat
 4. ✅ **Phase 4** — MCP client (STDIO + Streamable HTTP, discovery, tool execution, permissions, audit)
 5. 🔶 **Phase 5** — Agent execution engine (tool-calling loop done); resident multi-agent orchestration next
-6. 🔶 **Phase 6** — Projects done; file assistant editing/diff pending
+6. ✅ **Phase 6** — Projects workspace + file assistant (sandboxed read/edit + diff)
 7. ✅ **Phase 7** — Local HTTP API (Axum) + monitoring panel
 8. ⏳ **Phase 8** — Tests, hardening, installer, release
 

@@ -12,6 +12,7 @@ import { ProvidersPage } from "./features/providers/ProvidersPage";
 import { MonitorPage } from "./features/monitor/MonitorPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { McpPage } from "./features/mcp/McpPage";
+import { FilesPage } from "./features/files/FilesPage";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
@@ -97,6 +98,7 @@ export default function App() {
           {view === "monitor" && <MonitorPage />}
           {view === "mcp" && <McpPage />}
           {view === "projects" && <ProjectsPage />}
+          {view === "files" && <FilesPage />}
           {view === "agents" && <AgentsPage />}
         </div>
       </div>
