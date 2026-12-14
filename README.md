@@ -47,6 +47,7 @@ Most "AI desktop apps" are thin wrappers around a cloud API. NEXUS AI Desktop is
 - [Documentation](#documentation)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [Support](#support)
 - [License](#license)
 
 ---
@@ -243,6 +244,19 @@ Contributions are welcome — bugs, features, docs and translations.
 3. Open a pull request describing the change.
 
 See the contributing guide on the website for details.
+
+---
+
+## Support
+
+If NEXUS AI Desktop helps you, you can support its development:
+
+- **QRIS** — scan the code in [`docs/SUPPORT.md`](docs/SUPPORT.md) (Indonesian banks / e-wallets).
+- **Crypto** — BTC, ETH, USDT (TRC-20), SOL addresses in [`docs/SUPPORT.md`](docs/SUPPORT.md).
+- Use the **Sponsor** button on GitHub (configured via `.github/FUNDING.yml`).
+
+You can also support the project by starring the repo, reporting bugs, improving
+docs, or contributing code.
 
 ---
 

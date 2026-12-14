@@ -1,0 +1,9 @@
+# Support / sponsorship links.
+# Docs: https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+#
+# When your website is deployed, replace the custom URL below with:
+#   https://<your-site>/support
+custom: ["https://github.com/Strong-Bee/Nexus-Ai/blob/main/docs/SUPPORT.md"]
+
+# If you enroll in GitHub Sponsors, uncomment:
+# github: [Strong-Bee]
