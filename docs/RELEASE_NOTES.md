@@ -1,3 +1,34 @@
+## NEXUS AI Desktop — v0.1.1
+
+Maintenance release from a full live walkthrough of every screen and integration
+(local inference, downloads, providers, MCP, projects, files, agents, settings).
+
+### 🐞 Fixes
+
+- **Model switching** — loading a different model now restarts `llama-server`
+  instead of silently doing nothing, waits for `/health`, and reports startup
+  failures (early exit / timeout) instead of claiming success.
+- **Chat** — the assistant reply stays visible after streaming completes or is
+  cancelled; the stream wrapper always settles (no stuck "Generating…", no lost
+  replies on fast models); backend errors render as readable text.
+- **Model downloads** — the Local AI Zone catalog tolerates `null` fields (the
+  list now loads); Hugging Face listing accepts pasted URLs and explains
+  not-found/private repos instead of a raw 401; empty-state hints.
+- **Files** — displayed paths no longer include the Windows `\\?\` prefix.
+- **Navigation** — the sidebar highlight stays in sync when a page switches the
+  view (e.g. Agents → *Use in chat*).
+- **Providers** — singular/plural model count in connection tests.
+
+### ✅ Quality
+
+- 54 Rust tests, TypeScript check and production build all green.
+- Verified end-to-end in the running app: local chat + streaming + cancel,
+  model download (19 MB GGUF) and import, model switching both directions,
+  MCP disconnect/reconnect, provider test, project CRUD, file read/edit/apply,
+  theme persistence, Virtual Office demo.
+
+---
+
 ## NEXUS AI Desktop — v0.1.0
 
 The first public release of **NEXUS AI Desktop**, a production-ready, local-first desktop AI assistant built with **Rust, Tauri 2 and React**.
