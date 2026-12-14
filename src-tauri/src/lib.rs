@@ -11,6 +11,7 @@ pub mod core;
 pub mod database;
 pub mod download;
 pub mod inference;
+pub mod mcp;
 pub mod models;
 pub mod monitoring;
 pub mod providers;
@@ -60,7 +61,8 @@ pub fn run() {
             // Auto-detect a model and start the local server (if enabled).
             tauri::async_runtime::spawn(async move {
                 startup::auto_start_engine(startup_state.clone()).await;
-                startup::maybe_start_http(startup_state).await;
+                startup::maybe_start_http(startup_state.clone()).await;
+                startup::maybe_connect_mcp(startup_state).await;
             });
             Ok(())
         })
@@ -110,6 +112,11 @@ pub fn run() {
             commands::mcp::update_mcp_server,
             commands::mcp::toggle_mcp_server,
             commands::mcp::delete_mcp_server,
+            commands::mcp::mcp_connect,
+            commands::mcp::mcp_disconnect,
+            commands::mcp::mcp_connection_info,
+            commands::mcp::mcp_list_tools,
+            commands::mcp::mcp_call_tool,
             commands::agents::create_agent,
             commands::agents::list_agents,
             commands::agents::get_agent,

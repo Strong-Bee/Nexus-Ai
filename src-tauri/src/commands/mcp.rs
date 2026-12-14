@@ -4,6 +4,7 @@
 //! these commands manage the persisted server configuration.
 
 use serde::Deserialize;
+use std::time::Instant;
 use tauri::State;
 
 use crate::core::{AppError, AppResult, AppState};
@@ -148,4 +149,99 @@ pub async fn toggle_mcp_server(
 #[tauri::command]
 pub async fn delete_mcp_server(state: State<'_, AppState>, id: String) -> AppResult<()> {
     repo::delete_mcp_server(&state.db, &id).await
+}
+
+/// Connect to an MCP server and discover tools/resources/prompts.
+#[tauri::command]
+pub async fn mcp_connect(state: State<'_, AppState>, id: String) -> AppResult<serde_json::Value> {
+    let server = repo::get_mcp_server(&state.db, &id).await?;
+    state.mcp.connect(&server).await
+}
+
+#[tauri::command]
+pub async fn mcp_disconnect(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    state.mcp.disconnect(&id).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn mcp_connection_info(
+    state: State<'_, AppState>,
+    id: String,
+) -> AppResult<serde_json::Value> {
+    if state.mcp.is_connected(&id).await {
+        state.mcp.info(&id).await
+    } else {
+        Ok(serde_json::json!({ "connected": false }))
+    }
+}
+
+#[tauri::command]
+pub async fn mcp_list_tools(
+    state: State<'_, AppState>,
+    id: String,
+) -> AppResult<Vec<serde_json::Value>> {
+    state.mcp.tools(&id).await
+}
+
+/// Execute an MCP tool, honoring permissions and recording an audit entry.
+#[tauri::command]
+pub async fn mcp_call_tool(
+    state: State<'_, AppState>,
+    id: String,
+    tool_name: String,
+    arguments: serde_json::Value,
+    confirmed: Option<bool>,
+) -> AppResult<serde_json::Value> {
+    let server = repo::get_mcp_server(&state.db, &id).await?;
+    match server.permission.as_str() {
+        "deny" => {
+            return Err(AppError::invalid("tool execution denied by server permission"))
+        }
+        "ask" if !confirmed.unwrap_or(false) => {
+            return Err(AppError::invalid("tool execution requires approval"))
+        }
+        _ => {}
+    }
+
+    let exec_id = crate::core::next_id();
+    let args_str = arguments.to_string();
+    let started = Instant::now();
+    let _ = repo::record_tool_execution(
+        &state.db,
+        &exec_id,
+        None,
+        None,
+        &tool_name,
+        Some(&id),
+        Some(&args_str),
+        "running",
+    )
+    .await;
+
+    let result = state.mcp.call_tool(&id, &tool_name, arguments).await;
+    let duration = started.elapsed().as_millis() as i64;
+    match &result {
+        Ok(v) => {
+            let _ = sqlx::query(
+                "UPDATE tool_executions SET status='success', result=?, duration_ms=?, finished_at=CURRENT_TIMESTAMP WHERE id=?",
+            )
+            .bind(v.to_string())
+            .bind(duration)
+            .bind(&exec_id)
+            .execute(&state.db)
+            .await;
+        }
+        Err(e) => {
+            let _ = sqlx::query(
+                "UPDATE tool_executions SET status='error', error=?, duration_ms=?, finished_at=CURRENT_TIMESTAMP WHERE id=?",
+            )
+            .bind(e.to_string())
+            .bind(duration)
+            .bind(&exec_id)
+            .execute(&state.db)
+            .await;
+        }
+    }
+    result
 }

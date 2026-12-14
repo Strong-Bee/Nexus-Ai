@@ -291,6 +291,22 @@ export const toggleMcpServer = (id: string, enabled: boolean) =>
   cmd<void>("toggle_mcp_server", { id, enabled });
 export const deleteMcpServer = (id: string) => cmd<void>("delete_mcp_server", { id });
 
+export interface McpConnectionInfo {
+  connected: boolean;
+  serverInfo?: unknown;
+  tools?: { name: string; description?: string; inputSchema?: unknown }[];
+  resources?: unknown[];
+  prompts?: unknown[];
+}
+
+export const mcpConnect = (id: string) => cmd<McpConnectionInfo>("mcp_connect", { id });
+export const mcpDisconnect = (id: string) => cmd<void>("mcp_disconnect", { id });
+export const mcpConnectionInfo = (id: string) => cmd<McpConnectionInfo>("mcp_connection_info", { id });
+export const mcpListTools = (id: string) =>
+  cmd<{ name: string; description?: string }[]>("mcp_list_tools", { id });
+export const mcpCallTool = (id: string, toolName: string, args: unknown, confirmed?: boolean) =>
+  cmd<unknown>("mcp_call_tool", { id, toolName, arguments: args, confirmed });
+
 // ---- Agents ---------------------------------------------------------------
 
 export interface Agent {

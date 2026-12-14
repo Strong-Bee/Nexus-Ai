@@ -10,6 +10,7 @@ use crate::core::AppResult;
 use crate::database;
 use crate::download::DownloadManager;
 use crate::inference::{InferenceManager, LlamaServer};
+use crate::mcp::McpManager;
 use crate::server::HttpServer;
 
 /// All app data / runtime state.
@@ -27,6 +28,8 @@ pub struct AppState {
     pub downloads: Arc<DownloadManager>,
     /// Optional local HTTP API server.
     pub http: Arc<HttpServer>,
+    /// MCP client connections.
+    pub mcp: Arc<McpManager>,
 }
 
 /// Non-database runtime state (server lifecycle, model loading, etc.).
@@ -75,6 +78,7 @@ impl AppState {
             inference: Arc::new(InferenceManager::new()),
             downloads: Arc::new(DownloadManager::new()),
             http: Arc::new(HttpServer::new()),
+            mcp: Arc::new(McpManager::new()),
         })
     }
 

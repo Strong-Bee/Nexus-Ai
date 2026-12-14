@@ -22,10 +22,28 @@ working dir (STDIO) or URL (HTTP/SSE), environment (JSON), tool permission,
 enabled and auto-connect. No servers are hardcoded — add any MCP server
 (filesystem, git, fetch, …).
 
-## Remaining (protocol client)
+## Client (implemented)
 
-- STDIO: spawn process, JSON-RPC `initialize` → `tools/list` / `resources/list`
-  / `prompts/list` → `tools/call`, notification handling, reconnect.
-- Streamable HTTP transport.
-- Tool execution approval + audit log (wire to `tool_executions`).
-- Surface discovered tools to the agent engine (Phase 5).
+- **STDIO** (`mcp/client.rs`): spawns the server process, JSON-RPC 2.0 over
+  newline-delimited stdout/stdin, background reader dispatching responses by id,
+  30s request timeout.
+- **Streamable HTTP** (`mcp/http.rs`): JSON-RPC over HTTP POST, parses JSON or
+  SSE (`text/event-stream`) responses.
+- **Handshake**: `initialize` → `notifications/initialized`.
+- **Discovery**: `tools/list`, `resources/list`, `prompts/list` (cached per
+  connection).
+- **Execution**: `tools/call` via `mcp_call_tool`, honoring server permission
+  (`deny` rejects; `ask` requires `confirmed`; `allow` passes) and writing an
+  audit row to `tool_executions`.
+- **Lifecycle**: `mcp_connect`, `mcp_disconnect`, `mcp_connection_info`,
+  `mcp_list_tools`; auto-connect on launch for enabled servers with
+  `auto_connect = 1`.
+- **Verified** by an end-to-end integration test against a mock Node MCP server
+  (`tests/mcp.rs` + `tests/fixtures/mock_mcp.js`): initialize, tools/list,
+  tools/call.
+
+## Remaining
+
+- Surface discovered MCP tools to the agent engine (Phase 5) so models can call
+  them automatically.
+- Per-tool approval UI (frontend confirm dialog before `confirmed: true`).

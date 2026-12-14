@@ -17,7 +17,11 @@ import {
   listMcpServers,
   toggleMcpServer,
   updateMcpServer,
+  mcpConnect,
+  mcpDisconnect,
+  mcpConnectionInfo,
   type McpServerRow,
+  type McpConnectionInfo,
 } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -47,16 +51,45 @@ export function McpPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [conn, setConn] = useState<Record<string, McpConnectionInfo>>({});
+  const [busy, setBusy] = useState<string | null>(null);
 
   const refresh = async () => {
     setLoading(true);
     try {
-      setServers(await listMcpServers());
+      const list = await listMcpServers();
+      setServers(list);
+      const infos: Record<string, McpConnectionInfo> = {};
+      for (const s of list) {
+        try {
+          infos[s.id] = await mcpConnectionInfo(s.id);
+        } catch {
+          infos[s.id] = { connected: false };
+        }
+      }
+      setConn(infos);
       setError(null);
     } catch (e) {
       setError(String(e));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const connect = async (id: string, connectNow: boolean) => {
+    setBusy(id);
+    try {
+      if (connectNow) {
+        const info = await mcpConnect(id);
+        setConn((c) => ({ ...c, [id]: info }));
+      } else {
+        await mcpDisconnect(id);
+        setConn((c) => ({ ...c, [id]: { connected: false } }));
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -188,6 +221,56 @@ export function McpPage() {
                 <p className="mt-2 truncate font-mono text-[11px] text-muted-foreground">
                   {s.transport === "stdio" ? `${s.command ?? ""} ${s.args ?? ""}`.trim() || "—" : s.url ?? "—"}
                 </p>
+
+                {/* Connection status + controls */}
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[11px]">
+                    <span
+                      className={cn(
+                        "h-2 w-2 rounded-full",
+                        conn[s.id]?.connected ? "bg-accent" : "bg-surface-3"
+                      )}
+                    />
+                    <span className={conn[s.id]?.connected ? "text-accent" : "text-muted-foreground"}>
+                      {conn[s.id]?.connected
+                        ? `Connected · ${conn[s.id]?.tools?.length ?? 0} tools`
+                        : "Disconnected"}
+                    </span>
+                  </span>
+                  <Button
+                    variant={conn[s.id]?.connected ? "destructive" : "secondary"}
+                    size="sm"
+                    onClick={() => connect(s.id, !conn[s.id]?.connected)}
+                    disabled={busy === s.id}
+                  >
+                    {busy === s.id ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : conn[s.id]?.connected ? (
+                      "Disconnect"
+                    ) : (
+                      "Connect"
+                    )}
+                  </Button>
+                </div>
+
+                {conn[s.id]?.connected && (conn[s.id]?.tools?.length ?? 0) > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {(conn[s.id]?.tools ?? []).slice(0, 8).map((t) => (
+                      <div key={t.name} className="rounded border border-border bg-background px-2 py-1">
+                        <p className="truncate font-mono text-[11px] text-foreground">{t.name}</p>
+                        {t.description && (
+                          <p className="truncate text-[10px] text-muted-foreground">{t.description}</p>
+                        )}
+                      </div>
+                    ))}
+                    {(conn[s.id]?.tools?.length ?? 0) > 8 && (
+                      <p className="text-[10px] text-muted-foreground">
+                        +{(conn[s.id]?.tools?.length ?? 0) - 8} more tools
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-[11px] text-muted-foreground">perm: {s.permission}</span>
                   <Toggle

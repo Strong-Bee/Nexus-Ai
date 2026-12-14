@@ -211,3 +211,25 @@ async fn build_config(state: &AppState, model_path: &PathBuf) -> ServerConfig {
     cfg.model_path = Some(model_path.clone());
     cfg
 }
+
+/// Auto-connect enabled MCP servers marked for auto-connect (best effort).
+pub async fn maybe_connect_mcp(state: AppState) {
+    let auto = state
+        .get_setting("app.auto_connect_mcp")
+        .await
+        .unwrap_or_else(|| "true".into());
+    if auto != "true" {
+        return;
+    }
+    let servers = match repo::list_mcp_servers(&state.db).await {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    for server in servers {
+        if server.enabled == 1 && server.auto_connect == 1 {
+            if let Err(e) = state.mcp.connect(&server).await {
+                tracing::warn!(target: "nexus_ai", "MCP auto-connect failed for {}: {e}", server.name);
+            }
+        }
+    }
+}
