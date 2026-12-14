@@ -10,6 +10,7 @@ pub mod conversation_inputs;
 pub mod conversations;
 pub mod download;
 pub mod inference;
+pub mod mcp;
 pub mod messages;
 pub mod models;
 pub mod projects;

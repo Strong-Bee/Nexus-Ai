@@ -241,6 +241,56 @@ export const startHttpServer = () => cmd<{ running: boolean; port: number }>("st
 export const stopHttpServer = () => cmd<void>("stop_http_server");
 export const httpServerStatus = () => cmd<{ running: boolean; port: number }>("http_server_status");
 
+// ---- MCP servers ----------------------------------------------------------
+
+export interface McpServerRow {
+  id: string;
+  name: string;
+  transport: string;
+  command: string | null;
+  args: string | null;
+  url: string | null;
+  env: string | null;
+  working_dir: string | null;
+  enabled: number;
+  auto_connect: number;
+  permission: string;
+  config: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const createMcpServer = (payload: {
+  name: string;
+  transport: string;
+  command?: string;
+  args?: string;
+  url?: string;
+  env?: string;
+  workingDir?: string;
+  permission?: string;
+  enabled?: boolean;
+  autoConnect?: boolean;
+}) => cmd<{ id: string }>("create_mcp_server", { payload });
+
+export const listMcpServers = () => cmd<McpServerRow[]>("list_mcp_servers");
+export const updateMcpServer = (payload: {
+  id: string;
+  name?: string;
+  transport?: string;
+  command?: string;
+  args?: string;
+  url?: string;
+  env?: string;
+  workingDir?: string;
+  permission?: string;
+  enabled?: boolean;
+  autoConnect?: boolean;
+}) => cmd<void>("update_mcp_server", { payload });
+export const toggleMcpServer = (id: string, enabled: boolean) =>
+  cmd<void>("toggle_mcp_server", { id, enabled });
+export const deleteMcpServer = (id: string) => cmd<void>("delete_mcp_server", { id });
+
 // ---- Agents ---------------------------------------------------------------
 
 export interface Agent {

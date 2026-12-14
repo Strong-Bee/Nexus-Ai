@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { Sidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
-import { PlaceholderView } from "./components/PlaceholderView";
 import { ModelLibrary } from "./features/models/ModelLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { AgentsPage } from "./features/agents/AgentsPage";
@@ -12,6 +11,7 @@ import { VirtualOffice } from "./features/office/VirtualOffice";
 import { ProvidersPage } from "./features/providers/ProvidersPage";
 import { MonitorPage } from "./features/monitor/MonitorPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
+import { McpPage } from "./features/mcp/McpPage";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
@@ -95,12 +95,7 @@ export default function App() {
           {view === "models" && <ModelLibrary />}
           {view === "providers" && <ProvidersPage />}
           {view === "monitor" && <MonitorPage />}
-          {view === "mcp" && (
-            <PlaceholderView
-              title="MCP Servers"
-              description="Add, configure and connect MCP servers over STDIO and Streamable HTTP (Phase 4)."
-            />
-          )}
+          {view === "mcp" && <McpPage />}
           {view === "projects" && <ProjectsPage />}
           {view === "agents" && <AgentsPage />}
         </div>

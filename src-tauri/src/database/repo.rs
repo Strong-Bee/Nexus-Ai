@@ -679,6 +679,62 @@ pub async fn set_mcp_server_enabled(
     Ok(())
 }
 
+/// Update an MCP server's editable fields (partial).
+#[allow(clippy::too_many_arguments)]
+pub async fn update_mcp_server(
+    pool: &SqlitePool,
+    id: &str,
+    name: Option<&str>,
+    transport: Option<&str>,
+    command: Option<&str>,
+    args: Option<&str>,
+    url: Option<&str>,
+    env: Option<&str>,
+    working_dir: Option<&str>,
+    permission: Option<&str>,
+    enabled: Option<bool>,
+    auto_connect: Option<bool>,
+) -> AppResult<()> {
+    let mut q = String::from("UPDATE mcp_servers SET updated_at = CURRENT_TIMESTAMP");
+    let mut pieces: Vec<&str> = Vec::new();
+    if name.is_some() { pieces.push("name = ?"); }
+    if transport.is_some() { pieces.push("transport = ?"); }
+    if command.is_some() { pieces.push("command = ?"); }
+    if args.is_some() { pieces.push("args = ?"); }
+    if url.is_some() { pieces.push("url = ?"); }
+    if env.is_some() { pieces.push("env = ?"); }
+    if working_dir.is_some() { pieces.push("working_dir = ?"); }
+    if permission.is_some() { pieces.push("permission = ?"); }
+    if enabled.is_some() { pieces.push("enabled = ?"); }
+    if auto_connect.is_some() { pieces.push("auto_connect = ?"); }
+
+    if pieces.is_empty() {
+        q.push_str(" WHERE id = ?");
+        sqlx::query(&q).bind(id).execute(pool).await?;
+        return Ok(());
+    }
+    q.push_str(", ");
+    q.push_str(&pieces.join(", "));
+    q.push_str(" WHERE id = ?");
+
+    let mut query = sqlx::query(&q);
+    if let Some(v) = name { query = query.bind(v); }
+    if let Some(v) = transport { query = query.bind(v); }
+    if let Some(v) = command { query = query.bind(v); }
+    if let Some(v) = args { query = query.bind(v); }
+    if let Some(v) = url { query = query.bind(v); }
+    if let Some(v) = env { query = query.bind(v); }
+    if let Some(v) = working_dir { query = query.bind(v); }
+    if let Some(v) = permission { query = query.bind(v); }
+    if let Some(v) = enabled { query = query.bind(if v { 1i64 } else { 0i64 }); }
+    if let Some(v) = auto_connect { query = query.bind(if v { 1i64 } else { 0i64 }); }
+    let result = query.bind(id).execute(pool).await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("mcp server {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Agents
 // ---------------------------------------------------------------------------
