@@ -93,7 +93,7 @@ See `PROMPT.md` §17 for the phased development plan:
 5. 🔶 **Phase 5** — Agent execution engine (tool-calling loop done); resident multi-agent orchestration next
 6. ✅ **Phase 6** — Projects workspace + file assistant (sandboxed read/edit + diff)
 7. ✅ **Phase 7** — Local HTTP API (Axum) + monitoring panel
-8. ⏳ **Phase 8** — Tests, hardening, installer, release
+8. ✅ **Phase 8** — Tests, hardening, Windows installer (NSIS + MSI) built
 
 ## License
 
