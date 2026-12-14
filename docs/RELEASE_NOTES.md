@@ -1,10 +1,12 @@
-## NEXUS AI Desktop — v0.1.1
+## NEXUS AI Desktop — v0.1.2
 
 Maintenance release from a full live walkthrough of every screen and integration
 (local inference, downloads, providers, MCP, projects, files, agents, settings).
 
 ### 🐞 Fixes
 
+- **No console windows** — `llama-server`, MCP servers and helper processes are
+  spawned hidden on Windows (the release build previously opened a console).
 - **Model switching** — loading a different model now restarts `llama-server`
   instead of silently doing nothing, waits for `/health`, and reports startup
   failures (early exit / timeout) instead of claiming success.

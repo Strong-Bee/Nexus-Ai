@@ -34,6 +34,11 @@ impl StdioSession {
         working_dir: Option<&str>,
     ) -> AppResult<Self> {
         let mut cmd = Command::new(command);
+        #[cfg(windows)]
+        {
+            // Avoid a console window for stdio MCP servers (node/python/...).
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         cmd.args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

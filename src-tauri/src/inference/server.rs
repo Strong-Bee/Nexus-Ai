@@ -115,8 +115,10 @@ impl LlamaServer {
         // 2) PATH lookup
         #[cfg(windows)]
         {
+            use std::os::windows::process::CommandExt;
             if let Ok(found) = std::process::Command::new("where")
                 .arg("llama-server.exe")
+                .creation_flags(0x0800_0000)
                 .output()
             {
                 if found.status.success() {
@@ -180,6 +182,11 @@ impl LlamaServer {
         self.status.send_replace(ServerStatus::Starting);
 
         let mut cmd = Command::new(&exe);
+        #[cfg(windows)]
+        {
+            // Do not open a console window when the GUI app spawns the server.
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         cmd.arg("--host")
             .arg(&cfg.host)
             .arg("--port")
@@ -292,11 +299,13 @@ impl LlamaServer {
             Err(_) => {
                 #[cfg(windows)]
                 {
+                    use std::os::windows::process::CommandExt;
                     let _ = std::process::Command::new("taskkill")
                         .arg("/PID")
                         .arg(running.pid.to_string())
                         .arg("/T")
                         .arg("/F")
+                        .creation_flags(0x0800_0000)
                         .output();
                 }
             }
