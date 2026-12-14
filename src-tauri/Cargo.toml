@@ -3,6 +3,7 @@ name = "nexus-ai"
 version = "0.1.0"
 description = "NEXUS AI Desktop - Local-first desktop AI assistant platform"
 authors = ["NEXUS AI"]
+license = "MIT"
 edition = "2021"
 
 [lib]

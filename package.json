@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "NEXUS AI Desktop - A local-first desktop AI assistant platform built with Tauri 2, Rust, and React",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

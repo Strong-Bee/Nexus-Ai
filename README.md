@@ -14,6 +14,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](#)
 [![Tests](https://img.shields.io/badge/tests-54%20passing-34d399)](#testing)
 [![No Electron](https://img.shields.io/badge/UI-Tauri%20%2B%20WebView2-6c8cff)](#)
+[![License](https://img.shields.io/badge/license-MIT-34d399)](LICENSE)
 
 </div>
 
@@ -247,4 +248,6 @@ See the contributing guide on the website for details.
 
 ## License
 
-Proprietary. © 2026 NEXUS AI. All rights reserved.
+Released under the **MIT License** — see [LICENSE](LICENSE).
+
+© 2026 NEXUS AI. Free to use, modify and distribute with attribution.
