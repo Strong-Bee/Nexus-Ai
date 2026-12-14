@@ -11,6 +11,7 @@ import { AgentsPage } from "./features/agents/AgentsPage";
 import { VirtualOffice } from "./features/office/VirtualOffice";
 import { ProvidersPage } from "./features/providers/ProvidersPage";
 import { MonitorPage } from "./features/monitor/MonitorPage";
+import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
 import { useAgentStore } from "./stores/agentStore";
@@ -100,12 +101,7 @@ export default function App() {
               description="Add, configure and connect MCP servers over STDIO and Streamable HTTP (Phase 4)."
             />
           )}
-          {view === "projects" && (
-            <PlaceholderView
-              title="Projects"
-              description="Project workspaces, instructions and reference files (Phase 6)."
-            />
-          )}
+          {view === "projects" && <ProjectsPage />}
           {view === "agents" && <AgentsPage />}
         </div>
       </div>

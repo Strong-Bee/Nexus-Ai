@@ -22,3 +22,16 @@ export async function pickDirectory(title = "Select a folder"): Promise<string |
     return null;
   }
 }
+
+/** Pick one or more files anywhere on disk. */
+export async function pickFiles(title = "Select files"): Promise<string[]> {
+  try {
+    const result = await open({ directory: false, multiple: true, title });
+    if (Array.isArray(result)) return result as string[];
+    if (typeof result === "string") return [result];
+    return [];
+  } catch (e) {
+    console.error("[nexus-ai] file picker unavailable:", e);
+    return [];
+  }
+}
