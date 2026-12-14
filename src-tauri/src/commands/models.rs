@@ -149,6 +149,11 @@ pub async fn load_model(
             cfg.port = p;
         }
     }
+    if let Some(exec) = state.get_setting("llama.server.executable").await {
+        if !exec.trim().is_empty() {
+            cfg.executable = Some(PathBuf::from(exec));
+        }
+    }
     cfg.model_path = Some(PathBuf::from(&path));
     if let Some(c) = ctx_size {
         cfg.context_size = c;
@@ -160,10 +165,17 @@ pub async fn load_model(
         cfg.cpu_threads = Some(t);
     }
 
-    let exe = crate::inference::server::LlamaServer::detect_executable(&cfg).await;
+    let mut exe = crate::inference::server::LlamaServer::detect_executable(&cfg).await;
+    if exe.is_none() {
+        // Bootstrap llama.cpp if it is not installed yet.
+        if let Ok(Some(path)) = crate::llama_bootstrap::ensure_runtime(&state).await {
+            cfg.executable = Some(path.clone());
+            exe = Some(path);
+        }
+    }
     let Some(exe) = exe else {
         return Err(AppError::invalid(
-            "llama-server executable not found. Install llama.cpp (https://github.com/ggml-org/llama.cpp) and make llama-server.exe available on PATH or set the executable path in Settings.",
+            "llama-server executable not found and automatic download failed. Install llama.cpp (https://github.com/ggml-org/llama.cpp) or set the executable path in Settings.",
         ));
     };
 
@@ -205,4 +217,18 @@ pub async fn default_models_directory(state: State<'_, AppState>) -> AppResult<S
     let dir = state.data_dir.join("models");
     std::fs::create_dir_all(&dir)?;
     Ok(dir.display().to_string())
+}
+
+/// Ensure the llama.cpp runtime (llama-server) is available, downloading it on
+/// first use if necessary.
+#[tauri::command]
+pub async fn ensure_llama_runtime(state: State<'_, AppState>) -> AppResult<serde_json::Value> {
+    match crate::llama_bootstrap::ensure_runtime(&state).await {
+        Ok(Some(path)) => Ok(serde_json::json!({
+            "ready": true,
+            "path": path.display().to_string(),
+        })),
+        Ok(None) => Ok(serde_json::json!({ "ready": false })),
+        Err(e) => Err(e),
+    }
 }

@@ -12,6 +12,7 @@ pub mod core;
 pub mod database;
 pub mod download;
 pub mod inference;
+pub mod llama_bootstrap;
 pub mod mcp;
 pub mod models;
 pub mod monitoring;
@@ -143,6 +144,7 @@ pub fn run() {
             commands::models::unload_model,
             commands::models::model_status,
             commands::models::default_models_directory,
+            commands::models::ensure_llama_runtime,
             commands::inference::inference_server_start,
             commands::inference::inference_server_stop,
             commands::inference::inference_status,

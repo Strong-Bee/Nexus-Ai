@@ -28,6 +28,11 @@ pub async fn auto_start_engine(state: AppState) {
         return;
     };
 
+    // Ensure llama-server is available (downloads it once on first run).
+    if let Ok(Some(_)) = crate::llama_bootstrap::ensure_runtime(&state).await {
+        // executable path persisted in settings by the bootstrap
+    }
+
     let cfg = build_config(&state, &model_path).await;
     let Some(exe) = LlamaServer::detect_executable(&cfg).await else {
         tracing::warn!(target: "nexus_ai", "auto-start: llama-server executable not found");
