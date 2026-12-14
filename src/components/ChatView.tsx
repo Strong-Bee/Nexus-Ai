@@ -1,0 +1,241 @@
+// Main chat area: message list + composer.
+import { useEffect, useRef, useState } from "react";
+import { Bot, Sparkles } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import type { Message } from "../types";
+import { useAppStore } from "../stores/appStore";
+import { MessageBubble } from "./MessageBubble";
+import { Composer } from "./Composer";
+
+function makeMessage(
+  partial: Partial<Message> & Pick<Message, "conversation_id" | "role" | "content">
+): Message {
+  return {
+    id: partial.id ?? crypto.randomUUID(),
+    conversation_id: partial.conversation_id,
+    role: partial.role,
+    content: partial.content,
+    tool_calls: partial.tool_calls ?? null,
+    tool_call_id: partial.tool_call_id ?? null,
+    usage: partial.usage ?? null,
+    error: partial.error ?? null,
+    model: partial.model ?? null,
+    provider: partial.provider ?? null,
+    created_at: partial.created_at ?? new Date().toISOString(),
+  };
+}
+
+export function ChatView() {
+  const { currentConversationId, setCurrentConversation } = useAppStore();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [streamingContent, setStreamingContent] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  // Load messages when conversation changes.
+  useEffect(() => {
+    if (!currentConversationId) {
+      setMessages([]);
+      return;
+    }
+    invoke<Message[]>("list_messages", { conversationId: currentConversationId })
+      .then(setMessages)
+      .catch((e) => console.error("failed to load messages", e));
+  }, [currentConversationId]);
+
+  // Auto scroll to bottom.
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, streamingContent]);
+
+  // Reset streaming state on conversation switch.
+  useEffect(() => {
+    setIsGenerating(false);
+    setStreamingContent("");
+  }, [currentConversationId]);
+
+  /** Persist a message row via the backend (best-effort). */
+  const persistMessage = (m: Message) => {
+    invoke("create_message", {
+      payload: {
+        conversationId: m.conversation_id,
+        role: m.role,
+        content: m.content,
+        model: m.model ?? undefined,
+        provider: m.provider ?? undefined,
+        error: m.error ?? undefined,
+      },
+    }).catch((e) => console.error("failed to persist message", e));
+  };
+
+  const ensureConversation = async () => {
+    if (currentConversationId) return currentConversationId;
+    try {
+      const created = await invoke<{ id: string; title: string }>("create_conversation", {
+        title: "New conversation",
+        agentMode: "chat",
+      });
+      setCurrentConversation(created.id);
+      return created.id;
+    } catch (e) {
+      console.error("failed to create conversation", e);
+      return null;
+    }
+  };
+
+  /** Simulated streaming reply. Phase 2 replaces this with real inference. */
+  const startMockStream = (conversationId: string, content: string) => {
+    const reply = (userText: string) =>
+      `Hello from **NEXUS AI Desktop** (SQLite persistence working).
+
+You said:
+
+> ${userText}
+
+This placeholder reply will be replaced in **Phase 2** with real streaming inference via llama.cpp or a configured cloud provider.`;
+
+    const full = reply(content);
+    let i = 0;
+    setIsGenerating(true);
+    setStreamingContent("");
+
+    const timer = setInterval(() => {
+      i += 1;
+      if (i >= full.length) {
+        clearInterval(timer);
+        const assistant = makeMessage({
+          conversation_id: conversationId,
+          role: "assistant",
+          content: full,
+          model: "local",
+          provider: "local",
+        });
+        setMessages((prev) => [...prev, assistant]);
+        setStreamingContent("");
+        setIsGenerating(false);
+        persistMessage(assistant);
+        return;
+      }
+      setStreamingContent(full.slice(0, i));
+    }, 10);
+  };
+
+  const sendMessage = async (content: string) => {
+    const conversationId = await ensureConversation();
+    if (!conversationId) return;
+
+    const userMessage = makeMessage({
+      conversation_id: conversationId,
+      role: "user",
+      content,
+    });
+    setMessages((prev) => [...prev, userMessage]);
+    persistMessage(userMessage);
+
+    startMockStream(conversationId, content);
+  };
+
+  const stopGeneration = () => {
+    setIsGenerating(false);
+    setStreamingContent("");
+  };
+
+  if (!messages.length && !streamingContent) {
+    return <EmptyState onCreate={sendMessage} />;
+  }
+
+  return (
+    <main className="flex h-full flex-1 flex-col overflow-hidden">
+      <div className="flex-1 overflow-y-auto px-4 pt-6">
+        <div className="mx-auto max-w-3xl pb-2">
+          {messages.map((m) => (
+            <MessageBubble key={m.id} message={m} />
+          ))}
+          {streamingContent && (
+            <MessageBubble
+              message={makeMessage({
+                id: "__streaming__",
+                conversation_id: currentConversationId ?? "",
+                role: "assistant",
+                content: streamingContent,
+              })}
+              isStreaming
+            />
+          )}
+          <div ref={bottomRef} />
+        </div>
+      </div>
+
+      <Composer
+        onSend={sendMessage}
+        onStop={stopGeneration}
+        isGenerating={isGenerating}
+      />
+    </main>
+  );
+}
+
+function EmptyState({ onCreate }: { onCreate: (content: string) => void }) {
+  const [prompt, setPrompt] = useState("");
+
+  return (
+    <main className="flex h-full flex-1 flex-col items-center justify-center overflow-hidden px-6">
+      <div className="w-full max-w-2xl">
+        <div className="mb-8 flex flex-col items-center gap-3 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+            <Sparkles size={24} />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">NEXUS AI Desktop</h1>
+          <p className="text-sm text-muted-foreground">
+            Local-first AI assistant. Persist conversations, connect MCP servers, run local models.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+              <Bot size={16} />
+            </div>
+            <div className="w-full">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (prompt.trim()) onCreate(prompt.trim());
+                  }
+                }}
+                placeholder="Ask me anything, or start with a new conversation…"
+                rows={3}
+                className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted"
+              />
+              <div className="mt-2 flex items-center justify-end">
+                <button
+                  onClick={() => onCreate(prompt.trim())}
+                  disabled={!prompt.trim()}
+                  className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-40 cursor-pointer disabled:cursor-default"
+                >
+                  Let&apos;s start
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+          {[
+            { title: "Local Models", desc: "llama.cpp / GGUF" },
+            { title: "MCP Protocol", desc: "STDIO + HTTP" },
+            { title: "Agent Modes", desc: "6 execution modes" },
+          ].map((f) => (
+            <div key={f.title} className="rounded-xl border border-border bg-surface/50 px-3 py-3">
+              <p className="text-xs font-medium text-foreground">{f.title}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}

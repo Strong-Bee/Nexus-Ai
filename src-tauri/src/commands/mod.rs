@@ -1,0 +1,24 @@
+//! Tauri command modules.
+//!
+//! Each submodule registers `#[tauri::command]` handlers grouped by domain.
+//! All handlers receive `State<'_, AppState>` and return `AppResult<T>` which
+//! serendipitously serializes errors into `{ code, message }` objects.
+
+pub mod app;
+pub mod conversation_inputs;
+pub mod conversations;
+pub mod messages;
+pub mod projects;
+pub mod settings;
+
+use tauri::Manager;
+use crate::core::AppError;
+
+/// Inject the application data dir into conversations/messages commands.
+pub(crate) fn data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Internal(format!("cannot resolve app data dir: {e}")))?;
+    Ok(dir)
+}

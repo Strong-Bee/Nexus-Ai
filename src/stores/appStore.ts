@@ -1,0 +1,41 @@
+// Zustand store for application UI state.
+
+import { create } from "zustand";
+
+export type SidebarSection =
+  | "chat"
+  | "projects"
+  | "mcp"
+  | "models"
+  | "agents"
+  | "settings";
+
+type View = "chat" | "settings" | "models" | "mcp" | "projects" | "agents";
+
+interface AppState {
+  view: View;
+  activeSidebar: SidebarSection;
+  currentConversationId: string | null;
+  isGenerating: boolean;
+  sidebarCollapsed: boolean;
+
+  setView: (view: View) => void;
+  setActiveSidebar: (section: SidebarSection) => void;
+  setCurrentConversation: (id: string | null) => void;
+  setIsGenerating: (v: boolean) => void;
+  toggleSidebar: () => void;
+}
+
+export const useAppStore = create<AppState>((set) => ({
+  view: "chat",
+  activeSidebar: "chat",
+  currentConversationId: null,
+  isGenerating: false,
+  sidebarCollapsed: false,
+
+  setView: (view) => set({ view }),
+  setActiveSidebar: (section) => set({ activeSidebar: section }),
+  setCurrentConversation: (id) => set({ currentConversationId: id }),
+  setIsGenerating: (v) => set({ isGenerating: v }),
+  toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+}));
