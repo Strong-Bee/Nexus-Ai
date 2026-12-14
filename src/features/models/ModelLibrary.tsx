@@ -26,8 +26,10 @@ import {
   type GgufEntry,
 } from "../../lib/api";
 import { cn, formatBytes } from "../../lib/utils";
+import { pickDirectory } from "../../lib/dialog";
 import { Button } from "../../components/ui/button";
 import { useModelStore } from "../../stores/modelStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 
 export function ModelLibrary() {
   const {
@@ -49,13 +51,37 @@ export function ModelLibrary() {
   } = useModelStore();
 
   const [directories, setDirectories] = useState<string>("");
+  const [dirLoaded, setDirLoaded] = useState(false);
 
-  // Load imported models + server status on mount.
+  // Load imported models + server status + configured models directory on mount.
   useEffect(() => {
     refreshImported();
     refreshStatus();
+    useSettingsStore
+      .getState()
+      .load()
+      .then(() => {
+        const dir = useSettingsStore.getState().values["models.directory"] ?? "";
+        if (dir) setDirectories(dir);
+        setDirLoaded(true);
+      })
+      .catch(() => setDirLoaded(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const browseDirectory = async () => {
+    const picked = await pickDirectory("Select models folder");
+    if (!picked) return;
+    // Append the picked folder if not already present.
+    setDirectories((prev) => {
+      const parts = prev
+        .split(/[\n;]+/)
+        .map((d) => d.trim())
+        .filter(Boolean);
+      if (!parts.includes(picked)) parts.push(picked);
+      return parts.join("\n");
+    });
+  };
 
   const refreshImported = async () => {
     setLoading(true);
@@ -95,6 +121,11 @@ export function ModelLibrary() {
       if (result.errors.length) {
         setError(`${result.errors.length} file(s) could not be read.`);
       }
+      // Remember the primary directory for next time.
+      useSettingsStore
+        .getState()
+        .set("models.directory", dirs[0]);
+      useSettingsStore.getState().save().catch(() => {});
     } catch (e) {
       setError(String(e));
     } finally {
@@ -189,8 +220,8 @@ export function ModelLibrary() {
               <h2 className="text-sm font-medium">Scan for GGUF files</h2>
             </div>
             <p className="mb-2 text-xs text-muted-foreground">
-              Enter one or more directory paths (one per line). Models are inspected
-              without loading them into memory.
+              The configured models folder is pre-filled. Add more folders (one per line) or use
+              Browse to pick any location on your disk.
             </p>
             <textarea
               value={directories}
@@ -199,7 +230,10 @@ export function ModelLibrary() {
               placeholder={"C:\\Users\\You\\models\nD:\\llm"}
               className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary/40"
             />
-            <div className="mt-2 flex items-center justify-end">
+            <div className="mt-2 flex items-center justify-between">
+              <Button variant="outline" size="sm" onClick={browseDirectory} disabled={!dirLoaded}>
+                <FolderOpen size={14} /> Browse…
+              </Button>
               <Button size="sm" onClick={handleScan} disabled={scanning}>
                 {scanning ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 {scanning ? "Scanning…" : "Scan"}

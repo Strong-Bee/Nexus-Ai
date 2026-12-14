@@ -1,10 +1,11 @@
 // Composer: multiline input with model/provider/agent selectors and send/stop.
 import { useState } from "react";
-import { ArrowUp, Paperclip, Sparkles } from "lucide-react";
+import { ArrowUp, Bot, Paperclip, Sparkles } from "lucide-react";
 import { AGENT_MODES } from "../types";
 import { cn } from "../lib/utils";
 import { AutoResizeTextarea } from "./ui/textarea";
 import { StopButton } from "./MessageBubble";
+import { useAgentStore } from "../stores/agentStore";
 
 interface ComposerProps {
   onSend: (content: string) => void;
@@ -16,6 +17,10 @@ interface ComposerProps {
 export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerProps) {
   const [value, setValue] = useState("");
   const [agentMode, setAgentMode] = useState("chat");
+  const agents = useAgentStore((s) => s.agents);
+  const selectedAgentId = useAgentStore((s) => s.selectedAgentId);
+  const selectAgent = useAgentStore((s) => s.select);
+  const enabledAgents = agents.filter((a) => a.enabled === 1);
 
   const submit = () => {
     const text = value.trim();
@@ -62,6 +67,26 @@ export function Composer({ onSend, onStop, isGenerating, disabled }: ComposerPro
               >
                 <Paperclip size={14} />
               </button>
+
+              {/* Custom agent (role) selector */}
+              {enabledAgents.length > 0 && (
+                <div className="flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5">
+                  <Bot size={12} className="text-primary" />
+                  <select
+                    value={selectedAgentId ?? ""}
+                    onChange={(e) => selectAgent(e.target.value || null)}
+                    className="h-5 max-w-[150px] rounded border-0 bg-transparent text-[11px] text-muted-foreground outline-none cursor-pointer"
+                    title="Chat role (custom agent)"
+                  >
+                    <option value="">Role: Default</option>
+                    {enabledAgents.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Agent mode selector */}
               <div className="flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1 py-0.5">

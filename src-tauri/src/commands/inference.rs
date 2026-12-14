@@ -17,6 +17,8 @@ pub struct ChatSendPayload {
     pub model: Option<String>,
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
+    /// Optional system prompt from a selected custom agent (role/persona).
+    pub system_prompt: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -124,16 +126,22 @@ pub async fn chat_send(
         max_tokens: None,
     };
 
-    // Build history: prior messages + the new user message.
-    let mut history: Vec<ChatMessage> = payload
-        .history
-        .unwrap_or_default()
-        .iter()
-        .map(|m| ChatMessage {
+    // Build history: system prompt (if any) + prior messages + the new user message.
+    let mut history: Vec<ChatMessage> = Vec::new();
+    if let Some(system) = payload.system_prompt.as_ref() {
+        if !system.trim().is_empty() {
+            history.push(ChatMessage {
+                role: "system".into(),
+                content: system.clone(),
+            });
+        }
+    }
+    for m in payload.history.unwrap_or_default().iter() {
+        history.push(ChatMessage {
             role: m.role.clone(),
             content: m.content.clone(),
-        })
-        .collect();
+        });
+    }
     history.push(ChatMessage {
         role: "user".into(),
         content: payload.message.clone(),

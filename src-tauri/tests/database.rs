@@ -195,9 +195,73 @@ async fn mcp_server_and_agent_crud() {
     repo::create_agent(&pool, "a1", "Research", "research", None, Some("You are a researcher"), 10, "ask")
         .await
         .unwrap();
+    // Preset agents are seeded by migration 0005, so the table is not empty;
+    // assert our created agent is present rather than counting rows.
     let agents = repo::list_agents(&pool).await.unwrap();
-    assert_eq!(agents.len(), 1);
-    assert_eq!(agents[0].mode, "research");
+    let created = agents.iter().find(|a| a.id == "a1").expect("a1 present");
+    assert_eq!(created.mode, "research");
+    assert!(agents.len() >= 1);
+}
+
+#[tokio::test]
+async fn agent_update_toggle_and_delete() {
+    let pool = pool_for("agent_update").await;
+
+    repo::create_agent(&pool, "u1", "Writer", "chat", Some("desc"), Some("You write"), 8, "ask")
+        .await
+        .unwrap();
+
+    // Partial update: change name + temperature + disable.
+    repo::update_agent(
+        &pool,
+        "u1",
+        Some("Senior Writer"),
+        None,
+        None,
+        Some("You write professionally"),
+        None,
+        Some(2048),
+        Some(0.9),
+        Some("allow"),
+        Some("web_search"),
+        Some(false),
+    )
+    .await
+    .unwrap();
+
+    let a = repo::get_agent(&pool, "u1").await.unwrap();
+    assert_eq!(a.name, "Senior Writer");
+    assert_eq!(a.system_prompt.as_deref(), Some("You write professionally"));
+    assert_eq!(a.temperature, Some(0.9));
+    assert_eq!(a.max_tokens, Some(2048));
+    assert_eq!(a.permission, "allow");
+    assert_eq!(a.tools.as_deref(), Some("web_search"));
+    assert_eq!(a.enabled, 0);
+
+    // Re-enable.
+    repo::set_agent_enabled(&pool, "u1", true).await.unwrap();
+    let a = repo::get_agent(&pool, "u1").await.unwrap();
+    assert_eq!(a.enabled, 1);
+
+    // Delete.
+    repo::delete_agent(&pool, "u1").await.unwrap();
+    assert!(repo::get_agent(&pool, "u1").await.is_err());
+}
+
+#[tokio::test]
+async fn preset_agents_are_seeded() {
+    let pool = pool_for("agent_seed").await;
+    let agents = repo::list_agents(&pool).await.unwrap();
+    let ids: Vec<&str> = agents.iter().map(|a| a.id.as_str()).collect();
+    for expected in [
+        "preset-general",
+        "preset-code-reviewer",
+        "preset-research",
+        "preset-writer",
+        "preset-tutor",
+    ] {
+        assert!(ids.contains(&expected), "missing preset agent: {expected}");
+    }
 }
 
 #[tokio::test]

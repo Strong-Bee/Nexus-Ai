@@ -144,3 +144,30 @@ body {
 ::selection {
   background: rgba(108, 140, 255, 0.3);
 }
+
+/* ---- Virtual Office animations ---- */
+@keyframes office-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes office-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.45); }
+  70% { box-shadow: 0 0 0 12px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+@keyframes office-scan {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(110%); }
+}
+@keyframes office-blink {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.office-float { animation: office-float 3.2s ease-in-out infinite; }
+.office-working-ring { animation: office-pulse-ring 1.6s ease-out infinite; }
+.office-scan {
+  animation: office-scan 1.4s linear infinite;
+}
+.office-dot { animation: office-blink 1.2s ease-in-out infinite; }
+.office-dot:nth-child(2) { animation-delay: 0.2s; }
+.office-dot:nth-child(3) { animation-delay: 0.4s; }

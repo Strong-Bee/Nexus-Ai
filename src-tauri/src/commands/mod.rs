@@ -4,6 +4,7 @@
 //! All handlers receive `State<'_, AppState>` and return `AppResult<T>` which
 //! serendipitously serializes errors into `{ code, message }` objects.
 
+pub mod agents;
 pub mod app;
 pub mod conversation_inputs;
 pub mod conversations;
@@ -11,6 +12,7 @@ pub mod inference;
 pub mod messages;
 pub mod models;
 pub mod projects;
+pub mod providers;
 pub mod settings;
 
 use tauri::Manager;

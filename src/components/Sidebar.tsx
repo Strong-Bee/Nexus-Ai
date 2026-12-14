@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Bot,
+  Building2,
   FolderKanban,
   MessageSquare,
   MessageSquarePlus,
@@ -19,6 +20,7 @@ import { cn, formatTime, truncate } from "../lib/utils";
 
 const NAV_ITEMS = [
   { id: "chat", label: "Chat", icon: MessageSquare },
+  { id: "office", label: "Virtual Office", icon: Building2 },
   { id: "projects", label: "Projects", icon: FolderKanban },
   { id: "mcp", label: "MCP Servers", icon: Network },
   { id: "models", label: "Models", icon: Bot },

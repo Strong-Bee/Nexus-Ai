@@ -197,3 +197,12 @@ pub async fn model_status(state: State<'_, AppState>) -> AppResult<serde_json::V
         "generation": snapshot,
     }))
 }
+
+/// Return (and create) the default models directory under the app data dir.
+/// Used by the UI as the suggested storage location.
+#[tauri::command]
+pub async fn default_models_directory(state: State<'_, AppState>) -> AppResult<String> {
+    let dir = state.data_dir.join("models");
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir.display().to_string())
+}

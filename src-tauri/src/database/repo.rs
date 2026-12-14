@@ -644,6 +644,127 @@ pub async fn delete_agent(pool: &SqlitePool, id: &str) -> AppResult<()> {
     Ok(())
 }
 
+pub async fn set_agent_enabled(pool: &SqlitePool, id: &str, enabled: bool) -> AppResult<()> {
+    let result = sqlx::query("UPDATE agents SET enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .bind(enabled as i64)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("agent {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
+/// Set the agent's config JSON (used to store the avatar icon key).
+pub async fn set_agent_config(pool: &SqlitePool, id: &str, config: Option<&str>) -> AppResult<()> {
+    let result = sqlx::query("UPDATE agents SET config = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .bind(config)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("agent {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
+/// Update an agent's editable fields. Only provided fields are changed.
+#[allow(clippy::too_many_arguments)]
+pub async fn update_agent(
+    pool: &SqlitePool,
+    id: &str,
+    name: Option<&str>,
+    mode: Option<&str>,
+    description: Option<&str>,
+    system_prompt: Option<&str>,
+    max_iterations: Option<i64>,
+    max_tokens: Option<i64>,
+    temperature: Option<f64>,
+    permission: Option<&str>,
+    tools: Option<&str>,
+    enabled: Option<bool>,
+) -> AppResult<()> {
+    let mut q = String::from("UPDATE agents SET updated_at = CURRENT_TIMESTAMP");
+    let mut pieces: Vec<&str> = Vec::new();
+    if name.is_some() {
+        pieces.push("name = ?");
+    }
+    if mode.is_some() {
+        pieces.push("mode = ?");
+    }
+    if description.is_some() {
+        pieces.push("description = ?");
+    }
+    if system_prompt.is_some() {
+        pieces.push("system_prompt = ?");
+    }
+    if max_iterations.is_some() {
+        pieces.push("max_iterations = ?");
+    }
+    if max_tokens.is_some() {
+        pieces.push("max_tokens = ?");
+    }
+    if temperature.is_some() {
+        pieces.push("temperature = ?");
+    }
+    if permission.is_some() {
+        pieces.push("permission = ?");
+    }
+    if tools.is_some() {
+        pieces.push("tools = ?");
+    }
+    if enabled.is_some() {
+        pieces.push("enabled = ?");
+    }
+
+    if pieces.is_empty() {
+        q.push_str(" WHERE id = ?");
+        sqlx::query(&q).bind(id).execute(pool).await?;
+        return Ok(());
+    }
+    q.push_str(", ");
+    q.push_str(&pieces.join(", "));
+    q.push_str(" WHERE id = ?");
+
+    let mut query = sqlx::query(&q);
+    if let Some(v) = name {
+        query = query.bind(v);
+    }
+    if let Some(v) = mode {
+        query = query.bind(v);
+    }
+    if let Some(v) = description {
+        query = query.bind(v);
+    }
+    if let Some(v) = system_prompt {
+        query = query.bind(v);
+    }
+    if let Some(v) = max_iterations {
+        query = query.bind(v);
+    }
+    if let Some(v) = max_tokens {
+        query = query.bind(v);
+    }
+    if let Some(v) = temperature {
+        query = query.bind(v);
+    }
+    if let Some(v) = permission {
+        query = query.bind(v);
+    }
+    if let Some(v) = tools {
+        query = query.bind(v);
+    }
+    if let Some(v) = enabled {
+        query = query.bind(if v { 1i64 } else { 0i64 });
+    }
+    let result = query.bind(id).execute(pool).await?;
+    if result.rows_affected() == 0 {
+        return Err(DatabaseError::NotFound(format!("agent {id}"))).map_err(Into::into);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Tool executions
 // ---------------------------------------------------------------------------

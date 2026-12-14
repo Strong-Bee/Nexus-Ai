@@ -4,13 +4,14 @@ import { create } from "zustand";
 
 export type SidebarSection =
   | "chat"
+  | "office"
   | "projects"
   | "mcp"
   | "models"
   | "agents"
   | "settings";
 
-type View = "chat" | "settings" | "models" | "mcp" | "projects" | "agents";
+type View = "chat" | "office" | "settings" | "models" | "mcp" | "projects" | "agents";
 
 interface AppState {
   view: View;

@@ -7,8 +7,12 @@ import { ChatView } from "./components/ChatView";
 import { PlaceholderView } from "./components/PlaceholderView";
 import { ModelLibrary } from "./features/models/ModelLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { AgentsPage } from "./features/agents/AgentsPage";
+import { VirtualOffice } from "./features/office/VirtualOffice";
 import { useAppStore } from "./stores/appStore";
 import { useSettingsStore, applyTheme } from "./stores/settingsStore";
+import { useAgentStore } from "./stores/agentStore";
+import { listAgents } from "./lib/api";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -39,6 +43,11 @@ export default function App() {
       .load()
       .then(() => applyTheme(useSettingsStore.getState().values["app.theme"] ?? "dark"))
       .catch(() => {});
+
+    // Load custom agents for the composer selector.
+    listAgents()
+      .then((agents) => useAgentStore.getState().setAgents(agents))
+      .catch(() => {});
   }, []);
 
   return (
@@ -54,6 +63,7 @@ export default function App() {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           {view === "chat" && <ChatView />}
+          {view === "office" && <VirtualOffice />}
           {view === "settings" && <SettingsPage />}
           {view === "models" && <ModelLibrary />}
           {view === "mcp" && (
@@ -68,12 +78,7 @@ export default function App() {
               description="Project workspaces, instructions and reference files (Phase 6)."
             />
           )}
-          {view === "agents" && (
-            <PlaceholderView
-              title="Agents"
-              description="Configure agent modes, tools and permissions (Phase 5)."
-            />
-          )}
+          {view === "agents" && <AgentsPage />}
         </div>
       </div>
     </QueryClientProvider>

@@ -156,6 +156,83 @@ export const setSettings = (settings: SettingsMap) =>
 
 export const deleteSetting = (key: string) => cmd<void>("delete_setting", { key });
 
+// ---- Providers ------------------------------------------------------------
+
+export interface ProviderTestResult {
+  ok: boolean;
+  endpoint: string;
+  status: number | null;
+  latencyMs: number;
+  modelCount: number | null;
+  error: string | null;
+}
+
+export const testProviderConnection = (baseUrl: string, apiKey?: string) =>
+  cmd<ProviderTestResult>("test_provider_connection", { baseUrl, apiKey });
+
+// ---- Agents ---------------------------------------------------------------
+
+export interface Agent {
+  id: string;
+  name: string;
+  mode: string;
+  description: string | null;
+  system_prompt: string | null;
+  max_iterations: number;
+  max_tokens: number | null;
+  temperature: number | null;
+  model_id: string | null;
+  provider_id: string | null;
+  permission: string;
+  tools: string | null;
+  enabled: number;
+  config: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAgentInput {
+  name: string;
+  mode: string;
+  description?: string;
+  systemPrompt?: string;
+  maxIterations?: number;
+  maxTokens?: number;
+  temperature?: number;
+  permission?: string;
+  tools?: string;
+  enabled?: boolean;
+}
+
+export const createAgent = (payload: CreateAgentInput) =>
+  cmd<{ id: string }>("create_agent", { payload });
+
+export const listAgents = () => cmd<Agent[]>("list_agents");
+
+export const getAgent = (id: string) => cmd<Agent>("get_agent", { id });
+
+export const updateAgent = (payload: {
+  id: string;
+  name?: string;
+  mode?: string;
+  description?: string;
+  systemPrompt?: string;
+  maxIterations?: number;
+  maxTokens?: number;
+  temperature?: number;
+  permission?: string;
+  tools?: string;
+  enabled?: boolean;
+}) => cmd<void>("update_agent", { payload });
+
+export const toggleAgent = (id: string, enabled: boolean) =>
+  cmd<void>("toggle_agent", { id, enabled });
+
+export const deleteAgent = (id: string) => cmd<void>("delete_agent", { id });
+
+export const setAgentAvatar = (id: string, avatar: string | null) =>
+  cmd<void>("set_agent_avatar", { id, avatar });
+
 // ---- Models ---------------------------------------------------------------
 
 export interface GgufEntry {
@@ -223,6 +300,8 @@ export const unloadModel = () => cmd<void>("unload_model");
 
 export const modelStatus = () => cmd<{ server: unknown; generation: unknown }>("model_status");
 
+export const defaultModelsDirectory = () => cmd<string>("default_models_directory");
+
 // ---- Inference ------------------------------------------------------------
 
 export interface ServerStatusInfo {
@@ -258,6 +337,7 @@ export const chatSend = (payload: {
   model?: string;
   temperature?: number;
   topP?: number;
+  systemPrompt?: string;
 }) =>
   cmd<{ started: boolean; conversationId: string; userMessage: string }>("chat_send", {
     payload,

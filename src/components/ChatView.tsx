@@ -8,6 +8,7 @@ import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
 import { inferenceStatus } from "../lib/api";
 import { streamChat, type StreamHandle } from "../lib/stream";
+import { useAgentStore } from "../stores/agentStore";
 
 function makeMessage(
   partial: Partial<Message> & Pick<Message, "conversation_id" | "role" | "content">
@@ -39,7 +40,8 @@ function serverRunning(status: unknown): boolean {
 }
 
 export function ChatView() {
-  const { currentConversationId, setCurrentConversation } = useAppStore();
+  const { currentConversationId, setCurrentConversation, setIsGenerating: setGlobalGenerating } =
+    useAppStore();
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingContent, setStreamingContent] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -107,6 +109,7 @@ You said:
 No local inference server is running yet. Go to **Models** to import a GGUF model and start the server, then this reply will come from real streaming inference.`;
     let i = 0;
     setIsGenerating(true);
+    setGlobalGenerating(true);
     setStreamingContent("");
     const timer = setInterval(() => {
       i += 1;
@@ -122,6 +125,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
         setMessages((prev) => [...prev, assistant]);
         setStreamingContent("");
         setIsGenerating(false);
+        setGlobalGenerating(false);
         persistMessage(assistant);
         return;
       }
@@ -133,15 +137,18 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
   const startRealStream = async (
     conversationId: string,
     content: string,
-    history: { role: string; content: string }[]
+    history: { role: string; content: string }[],
+    systemPrompt?: string
   ) => {
     setIsGenerating(true);
+    setGlobalGenerating(true);
     setStreamingContent("");
     const handle = await streamChat(
       {
         conversationId,
         message: content,
         history,
+        systemPrompt,
       },
       {
         onToken: (text) => setStreamingContent(text),
@@ -174,6 +181,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
           });
           setStreamingContent("");
           setIsGenerating(false);
+          setGlobalGenerating(false);
           handleRef.current = null;
         },
       }
@@ -207,7 +215,13 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
       const history = messages
         .filter((m) => m.role === "user" || m.role === "assistant")
         .map((m) => ({ role: m.role, content: m.content }));
-      await startRealStream(conversationId, content, history);
+      const selectedAgent = useAgentStore.getState().selectedAgent();
+      await startRealStream(
+        conversationId,
+        content,
+        history,
+        selectedAgent?.system_prompt ?? undefined
+      );
     } else {
       startMockStream(conversationId, content);
     }
@@ -217,6 +231,7 @@ No local inference server is running yet. Go to **Models** to import a GGUF mode
     handleRef.current?.cancel();
     handleRef.current = null;
     setIsGenerating(false);
+    setGlobalGenerating(false);
     setStreamingContent("");
   };
 

@@ -40,6 +40,7 @@ export async function streamChat(
     model?: string;
     temperature?: number;
     topP?: number;
+    systemPrompt?: string;
   },
   cbs: StreamCallbacks = {}
 ): Promise<StreamHandle> {
@@ -81,6 +82,7 @@ export async function streamChat(
           model: opts.model,
           temperature: opts.temperature,
           topP: opts.topP,
+          systemPrompt: opts.systemPrompt,
         });
       } catch (e) {
         if (!settled) {

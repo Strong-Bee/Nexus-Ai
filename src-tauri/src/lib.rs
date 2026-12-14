@@ -11,6 +11,7 @@ pub mod core;
 pub mod database;
 pub mod inference;
 pub mod models;
+pub mod providers;
 
 use core::AppState;
 
@@ -44,6 +45,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let data_dir = resolve_data_dir(&app.handle())?;
             let state = tauri::async_runtime::block_on(AppState::init(data_dir))?;
@@ -76,6 +78,14 @@ pub fn run() {
             commands::settings::set_setting,
             commands::settings::set_settings,
             commands::settings::delete_setting,
+            commands::providers::test_provider_connection,
+            commands::agents::create_agent,
+            commands::agents::list_agents,
+            commands::agents::get_agent,
+            commands::agents::update_agent,
+            commands::agents::toggle_agent,
+            commands::agents::delete_agent,
+            commands::agents::set_agent_avatar,
             commands::models::scan_model_directories,
             commands::models::inspect_gguf_file,
             commands::models::import_model,
@@ -84,6 +94,7 @@ pub fn run() {
             commands::models::load_model,
             commands::models::unload_model,
             commands::models::model_status,
+            commands::models::default_models_directory,
             commands::inference::inference_server_start,
             commands::inference::inference_server_stop,
             commands::inference::inference_status,

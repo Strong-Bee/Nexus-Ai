@@ -3,22 +3,28 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   Bot,
+  CheckCircle2,
   Cpu,
   Database,
   Globe,
   Languages,
+  Loader2,
   Network,
   Palette,
+  PlugZap,
   Save,
   Server,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Check,
+  XCircle,
 } from "lucide-react";
 import { useSettingsStore, applyTheme } from "../../stores/settingsStore";
-import { getAppInfo, healthCheck } from "../../lib/api";
+import { getAppInfo, healthCheck, testProviderConnection, type ProviderTestResult, defaultModelsDirectory } from "../../lib/api";
+import { pickDirectory } from "../../lib/dialog";
 import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
 import { Toggle } from "../../components/ui/toggle";
 import { cn } from "../../lib/utils";
 import {
@@ -240,6 +246,10 @@ function LanguageSection() {
 function ModelsSection() {
   return (
     <>
+      <SectionCard title="Model storage" description="Where GGUF models are stored and scanned">
+        <ModelsDirectoryRow />
+      </SectionCard>
+
       <SectionCard title="Local inference server" description="llama.cpp server connection">
         <TextSetting
           settingKey="llama.server.host"
@@ -312,28 +322,145 @@ function ModelsSection() {
 }
 
 function ProvidersSection() {
+  const baseUrl = useSettingsStore((s) => s.values["providers.default_base_url"] ?? "");
+  const set = useSettingsStore((s) => s.set);
+  const [apiKey, setApiKey] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<ProviderTestResult | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
+
+  const presets = [
+    { label: "OpenAI", url: "https://api.openai.com/v1" },
+    { label: "OpenRouter", url: "https://openrouter.ai/api/v1" },
+    { label: "Ollama", url: "http://localhost:11434/v1" },
+    { label: "LM Studio", url: "http://localhost:1234/v1" },
+    { label: "llama.cpp", url: "http://127.0.0.1:8080/v1" },
+  ];
+
+  const runTest = async () => {
+    setInputError(null);
+    setResult(null);
+    if (!baseUrl.trim()) {
+      setInputError("Enter a base URL first.");
+      return;
+    }
+    setTesting(true);
+    try {
+      const res = await testProviderConnection(baseUrl.trim(), apiKey.trim() || undefined);
+      setResult(res);
+    } catch (e) {
+      setResult({
+        ok: false,
+        endpoint: baseUrl.trim(),
+        status: null,
+        latencyMs: 0,
+        modelCount: null,
+        error: String(e),
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
+
   return (
-    <SectionCard
-      title="Providers"
-      description="Cloud and local provider management arrives in Phase 3"
-    >
-      <SettingRow label="Default provider" description="Used for new conversations">
-        <span className="text-xs text-muted-foreground">Managed in Providers view (Phase 3)</span>
-      </SettingRow>
-      <TextSetting
-        settingKey="providers.default_base_url"
-        label="Custom base URL"
-        description="OpenAI-compatible endpoint for custom providers"
-        placeholder="https://api.example.com/v1"
-      />
-      <NumberSetting
-        settingKey="providers.timeout_seconds"
-        label="Request timeout"
-        description="Seconds before a provider request times out"
-        placeholder="120"
-        min={5}
-      />
-    </SectionCard>
+    <>
+      <SectionCard title="Providers" description="Connect to OpenAI-compatible endpoints (local or cloud)">
+        <div className="py-3.5">
+          <p className="text-sm font-medium text-foreground">Presets</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Quickly fill the base URL for a known provider
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {presets.map((p) => (
+              <button
+                key={p.label}
+                onClick={() => set("providers.default_base_url", p.url)}
+                className={cn(
+                  "rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                  baseUrl === p.url
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <TextSetting
+          settingKey="providers.default_base_url"
+          label="Base URL"
+          description="OpenAI-compatible endpoint (must include /v1 for most providers)"
+          placeholder="https://api.example.com/v1"
+        />
+        <NumberSetting
+          settingKey="providers.timeout_seconds"
+          label="Request timeout"
+          description="Seconds before a provider request times out"
+          placeholder="120"
+          min={5}
+        />
+      </SectionCard>
+
+      <SectionCard title="Connection test" description="Verify the endpoint is reachable and returns models">
+        <div className="space-y-3 py-4">
+          <div>
+            <label className="block text-sm font-medium text-foreground">API key (optional)</label>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Used only for this test and never stored. Local providers usually need no key.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <Input
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="sk-… (optional)"
+                autoComplete="off"
+              />
+              <Button onClick={runTest} disabled={testing} className="shrink-0">
+                {testing ? <Loader2 size={14} className="animate-spin" /> : <PlugZap size={14} />}
+                {testing ? "Testing…" : "Test connection"}
+              </Button>
+            </div>
+          </div>
+
+          <div className="rounded-md border border-border bg-background px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Endpoint: </span>
+            <span className="font-mono text-foreground">{baseUrl || "—"}</span>
+          </div>
+
+          {inputError && (
+            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {inputError}
+            </div>
+          )}
+
+          {result && (
+            <div
+              className={cn(
+                "rounded-md border px-3 py-2.5 text-xs",
+                result.ok
+                  ? "border-accent/30 bg-accent/10 text-accent"
+                  : "border-destructive/30 bg-destructive/10 text-destructive"
+              )}
+            >
+              <div className="flex items-center gap-1.5 font-medium">
+                {result.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                {result.ok ? "Connection successful" : "Connection failed"}
+              </div>
+              <div className="mt-1 space-y-0.5 font-mono text-[11px] opacity-90">
+                <div>endpoint: {result.endpoint}</div>
+                {result.status != null && <div>status: HTTP {result.status}</div>}
+                {result.ok && <div>latency: {result.latencyMs} ms</div>}
+                {result.modelCount != null && <div>models: {result.modelCount}</div>}
+                {result.error && <div className="break-words">error: {result.error}</div>}
+              </div>
+            </div>
+          )}
+        </div>
+      </SectionCard>
+    </>
   );
 }
 
@@ -594,6 +721,60 @@ function DiagnosticsSection() {
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
+
+function ModelsDirectoryRow() {
+  const dir = useSettingsStore((s) => s.values["models.directory"] ?? "");
+  const set = useSettingsStore((s) => s.set);
+  const [busy, setBusy] = useState(false);
+
+  const browse = async () => {
+    const picked = await pickDirectory("Select models folder");
+    if (picked) set("models.directory", picked);
+  };
+
+  const useDefault = async () => {
+    setBusy(true);
+    try {
+      const d = await defaultModelsDirectory();
+      set("models.directory", d);
+    } catch {
+      // ignore — browser without Tauri
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SettingRow
+      label="Models directory"
+      description="Folder scanned for .gguf files. Choose any location on your disk."
+      htmlFor="models-directory"
+    >
+      <div className="flex w-full flex-col gap-1.5">
+        <div className="flex gap-1.5">
+          <Input
+            id="models-directory"
+            value={dir}
+            onChange={(e) => set("models.directory", e.target.value)}
+            placeholder="C:\\Users\\You\\models"
+          />
+          <Button variant="outline" size="sm" className="shrink-0" onClick={browse}>
+            Browse…
+          </Button>
+        </div>
+        <div className="flex justify-end">
+          <button
+            onClick={useDefault}
+            disabled={busy}
+            className="text-[11px] text-primary hover:underline cursor-pointer disabled:opacity-50"
+          >
+            Use default location
+          </button>
+        </div>
+      </div>
+    </SettingRow>
+  );
+}
 
 function ToggleSettingInner({ settingKey }: { settingKey: string }) {
   const value = useSettingsStore((s) => s.values[settingKey] ?? "false");
