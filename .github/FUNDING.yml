@@ -3,7 +3,7 @@
 #
 # When your website is deployed, replace the custom URL below with:
 #   https://<your-site>/support
-custom: ["https://github.com/Strong-Bee/Nexus-Ai/blob/main/docs/SUPPORT.md"]
+custom: ["https://strongbee-nexus-ai.netlify.app/support/"]
 
 # If you enroll in GitHub Sponsors, uncomment:
 # github: [Strong-Bee]

@@ -15,6 +15,9 @@
 [![Tests](https://img.shields.io/badge/tests-54%20passing-34d399)](#testing)
 [![No Electron](https://img.shields.io/badge/UI-Tauri%20%2B%20WebView2-6c8cff)](#)
 [![License](https://img.shields.io/badge/license-MIT-34d399)](LICENSE)
+[![Website](https://img.shields.io/badge/website-live-34d399)](https://strongbee-nexus-ai.netlify.app)
+
+**🌐 Website & docs:** <https://strongbee-nexus-ai.netlify.app>
 
 </div>
 
